@@ -278,7 +278,7 @@ export function careersUrlFor(ats: string, slug: string): string {
       return coordinates ? adpBoardUrl(coordinates) : '';
     }
     case 'adp-myjobs': return `https://myjobs.adp.com/${encodeURIComponent(slug)}/cx`;
-    case 'bamboohr': return `https://${slug}.bamboohr.com/careers/list`;
+    case 'bamboohr': return `https://${slug}.bamboohr.com/careers`;
     case 'paylocity': return `https://recruiting.paylocity.com/Recruiting/Jobs/All/${slug}`;
     case 'rippling': return slug.startsWith('ats.rippling.com/')
       ? `https://${slug}/jobs`

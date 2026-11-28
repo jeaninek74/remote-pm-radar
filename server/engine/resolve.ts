@@ -854,7 +854,7 @@ async function validateCandidate(
     }
     if (candidate.ats === 'bamboohr') {
       const data = await getJson<{ meta?: { totalCount?: number } }>(`https://${candidate.slug}.bamboohr.com/careers/list`);
-      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `https://${candidate.slug}.bamboohr.com/careers/list`, total: Number(data.meta?.totalCount ?? 0) };
+      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `https://${candidate.slug}.bamboohr.com/careers`, total: Number(data.meta?.totalCount ?? 0) };
     }
     if (candidate.ats === 'paylocity') {
       const response = await httpsRequest(`https://recruiting.paylocity.com/Recruiting/Jobs/All/${candidate.slug}`, { method: 'GET', headers: { Accept: 'text/html', 'User-Agent': BROWSER_USER_AGENT }, timeoutMs: timeoutFor(deadline) });
