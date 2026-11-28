@@ -1,7 +1,7 @@
 import { REFRESH } from '../config';
 import { isRoleTitle } from './titles';
 import { parseSalaryFromText } from './salary';
-import { stripHtml } from './text';
+import { isoDate, stripHtml } from './text';
 import { httpsRequest } from './http';
 import type { BoardFetchResult, EmployerRow, RawJob } from './types';
 
@@ -186,7 +186,8 @@ export async function paylocity(employer: EmployerRow, known?: Set<string>): Pro
       locations: location ? [location] : [], workplaceType: isRemote ? 'remote' : null,
       isRemote: isRemote || null, descriptionHtml: String(detailHtml) || null,
       descriptionText: descriptionText || null, applyUrl, linkType: 'employer',
-      postedAt: String(posting?.datePosted ?? row.PublishedDate ?? row.publishedDate ?? row.postedDate ?? '') || null,
+      postedAt: isoDate(String(posting?.datePosted ?? row.PublishedDate ?? row.publishedDate ?? row.postedDate ?? '')),
+      postedConfidence: isoDate(String(posting?.datePosted ?? row.PublishedDate ?? row.publishedDate ?? row.postedDate ?? '')) ? 'confirmed' : 'unknown',
       salary,
       requisitionId: id,
     });

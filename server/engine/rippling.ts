@@ -1,7 +1,7 @@
 import { REFRESH } from '../config';
 import { isRoleTitle } from './titles';
 import { parseSalaryFromText } from './salary';
-import { stripHtml } from './text';
+import { isoDate, stripHtml } from './text';
 import { httpsRequest } from './http';
 import type { BoardFetchResult, EmployerRow, RawJob } from './types';
 
@@ -208,7 +208,8 @@ async function readNativeRippling(
       title: details.name ?? title, locations, workplaceType: isRemote ? 'remote' : null,
       isRemote: isRemote || null, descriptionHtml: descriptionHtml || null,
       descriptionText: descriptionText || null, applyUrl: details.url ?? applyUrl, linkType: 'employer',
-      postedAt: details.createdOn ?? null,
+      postedAt: isoDate(details.createdOn),
+      postedConfidence: isoDate(details.createdOn) ? 'confirmed' : 'unknown',
       salary: parseSalaryFromText(nativeSalaryText(details) || descriptionText, 'Rippling posting'),
       requisitionId: id,
     });
@@ -268,7 +269,8 @@ export async function rippling(employer: EmployerRow, known?: Set<string>): Prom
       locations: location ? [location] : [], workplaceType: isRemote ? 'remote' : null,
       isRemote: isRemote || null, descriptionHtml: html || null, descriptionText: descriptionText || null,
       applyUrl: String(posting?.url ?? job.url), linkType: 'employer',
-      postedAt: String(posting?.datePosted ?? job.postedAt ?? '') || null,
+      postedAt: isoDate(String(posting?.datePosted ?? job.postedAt ?? '')),
+      postedConfidence: isoDate(String(posting?.datePosted ?? job.postedAt ?? '')) ? 'confirmed' : 'unknown',
       salary: parseSalaryFromText(descriptionText, 'Rippling posting'), requisitionId: id,
     });
   }

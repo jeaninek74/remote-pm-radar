@@ -1,7 +1,7 @@
 import { REFRESH } from '../config';
 import { isRoleTitle } from './titles';
 import { parseSalaryFromText } from './salary';
-import { stripHtml } from './text';
+import { isoDate, stripHtml } from './text';
 import { httpsRequest } from './http';
 import type { BoardFetchResult, EmployerRow, RawJob } from './types';
 
@@ -93,7 +93,7 @@ export async function adpMyJobs(employer: EmployerRow, known?: Set<string>): Pro
       jobs.push({
         source, ats: 'adp-myjobs', board: site, externalId: reqId, company: employer.name,
         title: row.jobTitle ?? '', locations: locationsOf(row), applyUrl, linkType: 'employer',
-        postedAt: row.postedDate ?? row.postDate ?? null, unchanged: true,
+        postedAt: isoDate(row.postedDate ?? row.postDate), unchanged: true,
       });
       continue;
     }
@@ -116,7 +116,7 @@ export async function adpMyJobs(employer: EmployerRow, known?: Set<string>): Pro
     const postingInstructions = Array.isArray(record.postingInstructions) ? record.postingInstructions as MyJobsRequisition['postingInstructions'] : [];
     const postedFromInstruction = postingInstructions?.[0]?.timestampLastPosted;
     const text = stripHtml(html);
-    const postedAt = String(record.postedDate ?? record.postDate ?? postedFromInstruction ?? row.postedDate ?? row.postDate ?? '') || null;
+    const postedAt = isoDate(String(record.postedDate ?? record.postDate ?? postedFromInstruction ?? row.postedDate ?? row.postDate ?? ''));
     const locationNames = locationsOf(row);
     const remote = locationNames.some((value) => /\bremote\b/i.test(value));
     jobs.push({
@@ -124,7 +124,7 @@ export async function adpMyJobs(employer: EmployerRow, known?: Set<string>): Pro
       title: String(record.requisitionTitle ?? record.jobTitle ?? row.jobTitle ?? ''), locations: locationNames,
       workplaceType: remote ? 'remote' : null, isRemote: remote || null,
       descriptionHtml: html || null, descriptionText: text || null, applyUrl, linkType: 'employer',
-      postedAt, salary: parseSalaryFromText(text, 'ADP MyJobs description'),
+      postedAt, postedConfidence: postedAt ? 'confirmed' : 'unknown', salary: parseSalaryFromText(text, 'ADP MyJobs description'),
       requisitionId: reqId,
     });
   }

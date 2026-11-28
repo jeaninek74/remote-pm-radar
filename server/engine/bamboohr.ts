@@ -1,7 +1,7 @@
 import { REFRESH } from '../config';
 import { isRoleTitle } from './titles';
 import { parseSalaryFromText } from './salary';
-import { stripHtml } from './text';
+import { isoDate, stripHtml } from './text';
 import { httpsRequest } from './http';
 import type { BoardFetchResult, EmployerRow, RawJob } from './types';
 
@@ -104,7 +104,8 @@ export async function bamboohr(employer: EmployerRow, known?: Set<string>): Prom
       title: opening.jobOpeningName ?? title, locations: detailLocation ? [detailLocation] : [],
       workplaceType, isRemote: isRemote || null,
       descriptionHtml: html || null, descriptionText: text || null, applyUrl, linkType: 'employer',
-      postedAt: opening.postedDate ?? opening.datePosted ?? row.postedDate ?? row.datePosted ?? null,
+      postedAt: isoDate(opening.postedDate ?? opening.datePosted ?? row.postedDate ?? row.datePosted),
+      postedConfidence: isoDate(opening.postedDate ?? opening.datePosted ?? row.postedDate ?? row.datePosted) ? 'confirmed' : 'unknown',
       salary: parseSalaryFromText(opening.compensation ?? opening.salary ?? text, 'BambooHR posting'),
       requisitionId: id,
     });
