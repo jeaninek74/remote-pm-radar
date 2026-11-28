@@ -96,8 +96,34 @@ export async function archiveNonEmployerBoards(): Promise<{ employers: number; j
 
 export async function seedEmployers(): Promise<number> {
   let inserted = 0;
+  const seededEmployers = employersForRoleFamily(ACTIVE_ROLE_FAMILY.id);
+  for (const seed of seededEmployers) {
+    if (isNonEmployerBoard(seed.ats, seed.slug)) continue;
+    await q(
+      `UPDATE employers AS existing
+          SET name = $1, ats = $2, slug = $3, industry = $4, company_size = $5,
+              hq_state = $6, careers_url = $7, active = TRUE, last_status = NULL,
+              last_error = NULL, fail_count = 0, discovered_via = 'Seed inventory'
+        WHERE existing.id = (
+          SELECT candidate.id FROM employers AS candidate
+           WHERE candidate.ats = 'manual'
+             AND regexp_replace(lower(regexp_replace(candidate.name, '[^a-zA-Z0-9]', '', 'g')),
+                                '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+                 = regexp_replace(lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g')),
+                                  '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+             AND NOT EXISTS (
+               SELECT 1 FROM employers AS board
+                WHERE board.ats = $2 AND board.slug = $3
+             )
+           ORDER BY candidate.id
+           LIMIT 1
+        )`,
+      [seed.name, seed.ats, seed.slug, seed.industry, seed.size, seed.hq,
+       seed.careersUrl ?? careersUrlFor(seed.ats, seed.slug)],
+    );
+  }
   // Only the employers whose industries this role family actually recruits from.
-  for (const seed of employersForRoleFamily(ACTIVE_ROLE_FAMILY.id)) {
+  for (const seed of seededEmployers) {
     if (isNonEmployerBoard(seed.ats, seed.slug)) continue;
     const res = await q<{ id: number }>(
       `INSERT INTO employers (name, ats, slug, industry, company_size, hq_state, careers_url, discovered_via, active)
@@ -108,14 +134,43 @@ export async function seedEmployers(): Promise<number> {
     );
     inserted += res.length;
   }
+  for (const seed of seededEmployers) {
+    if (isNonEmployerBoard(seed.ats, seed.slug)) continue;
+    await q(
+      `UPDATE jobs AS job
+          SET employer_id = board.id
+         FROM employers AS manual
+         JOIN employers AS board ON board.ats = $1 AND board.slug = $2
+        WHERE manual.ats = 'manual'
+          AND regexp_replace(lower(regexp_replace(manual.name, '[^a-zA-Z0-9]', '', 'g')),
+                             '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+              = regexp_replace(lower(regexp_replace($3, '[^a-zA-Z0-9]', '', 'g')),
+                               '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+          AND job.employer_id = manual.id`,
+      [seed.ats, seed.slug, seed.name],
+    );
+    await q(
+      `DELETE FROM employers AS manual
+        USING employers AS board
+       WHERE manual.ats = 'manual'
+         AND regexp_replace(lower(regexp_replace(manual.name, '[^a-zA-Z0-9]', '', 'g')),
+                            '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+             = regexp_replace(lower(regexp_replace($3, '[^a-zA-Z0-9]', '', 'g')),
+                              '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+         AND board.ats = $1 AND board.slug = $2`,
+      [seed.ats, seed.slug, seed.name],
+    );
+  }
   for (const manual of MANUAL_EMPLOYERS) {
     const res = await q<{ id: number }>(
       `INSERT INTO employers (name, ats, slug, industry, company_size, hq_state, careers_url, discovered_via, active, last_status)
        SELECT $1,'manual',$2,$3,$4,$5,$6,'50-state careers sweep',FALSE,$7
         WHERE NOT EXISTS (
           SELECT 1 FROM employers
-           WHERE lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g'))
-               = lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g'))
+           WHERE regexp_replace(lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')),
+                                '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+               = regexp_replace(lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g')),
+                                '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
              AND ats <> 'manual'
         )
        ON CONFLICT (ats, slug) DO NOTHING
@@ -150,8 +205,10 @@ export async function seedEmployers(): Promise<number> {
        SELECT $1,'manual',$2,$3,$4,$5,$6,'Ownership watchlist',FALSE,$7
         WHERE NOT EXISTS (
           SELECT 1 FROM employers
-           WHERE lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g'))
-               = lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g'))
+           WHERE regexp_replace(lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')),
+                                '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
+               = regexp_replace(lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g')),
+                                '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')
              AND ats <> 'manual'
         )
        ON CONFLICT (ats, slug) DO UPDATE SET careers_url = EXCLUDED.careers_url
@@ -178,6 +235,12 @@ export function careersUrlFor(ats: string, slug: string): string {
       const coordinates = adpCoordinates(slug);
       return coordinates ? adpBoardUrl(coordinates) : '';
     }
+    case 'adp-myjobs': return `https://myjobs.adp.com/${encodeURIComponent(slug)}/cx`;
+    case 'bamboohr': return `https://${slug}.bamboohr.com/careers/list`;
+    case 'paylocity': return `https://recruiting.paylocity.com/Recruiting/Jobs/All/${slug}`;
+    case 'rippling': return slug.startsWith('ats.rippling.com/')
+      ? `https://${slug}/jobs`
+      : `https://${slug}.rippling-ats.com/jobs`;
     // Workday slugs carry their own tenant/site pair, e.g. "accenture/AccentureCareers".
     case 'workday': return slug.includes('/') ? `https://${slug.split('/')[0]}.wd1.myworkdayjobs.com/${slug.split('/')[1]}` : '';
     case 'greenhouse': return `https://boards.greenhouse.io/${slug}`;

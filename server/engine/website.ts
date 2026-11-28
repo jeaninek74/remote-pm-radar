@@ -49,6 +49,9 @@ export const ATS_HOSTS = [
   'ukg.com',
   'jobvite.com',
   'adp.com',
+  'bamboohr.com',
+  'paylocity.com',
+  'rippling-ats.com',
   'csod.com',
   'rippling.com',
   'entertimeonline.com',
@@ -759,6 +762,7 @@ export interface CareersSiteInput {
 const WEBSITE_BOARD_ATS = new Set([
   'greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'smartrecruiters',
   'workday', 'oracle', 'dayforce', 'icims', 'ukg', 'adp', 'taleo',
+  'adp-myjobs', 'bamboohr', 'paylocity', 'rippling',
   'successfactors', 'neogov', 'phenom', 'haley', 'zenople', 'crelate', 'avionte',
 ]);
 

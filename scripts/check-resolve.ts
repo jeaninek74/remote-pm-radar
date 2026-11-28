@@ -59,6 +59,16 @@ async function main(): Promise<void> {
   check('detect ADP Workforce Now CID from an encoded iframe URL',
     adpIframe.kind === 'board' && adpIframe.ats === 'adp'
       && adpIframe.slug === '856f0547-6210-4057-add7-4ef48d092619');
+  const adpMyJobs = detect('', 'https://myjobs.adp.com/wwtexternalcareersite/cx');
+  check('detect ADP MyJobs site', adpMyJobs.kind === 'board' && adpMyJobs.ats === 'adp-myjobs' && adpMyJobs.slug === 'wwtexternalcareersite');
+  const bamboohr = detect('', 'https://powersandsons.bamboohr.com/careers/list');
+  check('detect BambooHR tenant', bamboohr.kind === 'board' && bamboohr.ats === 'bamboohr' && bamboohr.slug === 'powersandsons');
+  const paylocity = detect('', 'https://recruiting.paylocity.com/Recruiting/Jobs/All/14bb98e5-6efc-4bd8-b6d7-b899ea185e15/Systems-Application-Technologies-Inc');
+  check('detect Paylocity company GUID', paylocity.kind === 'board' && paylocity.ats === 'paylocity' && paylocity.slug === '14bb98e5-6efc-4bd8-b6d7-b899ea185e15');
+  const ripplingSubdomain = detect('', 'https://bithgroup-technologies.rippling-ats.com/jobs');
+  check('detect Rippling ATS subdomain', ripplingSubdomain.kind === 'board' && ripplingSubdomain.ats === 'rippling' && ripplingSubdomain.slug === 'bithgroup-technologies');
+  const ripplingHost = detect('', 'https://ats.rippling.com/acme/jobs');
+  check('detect Rippling ATS host', ripplingHost.kind === 'board' && ripplingHost.ats === 'rippling' && ripplingHost.slug === 'ats.rippling.com/acme');
 
   const ukgSubstring = detect('<main>ukgtools helps teams hire</main>', 'https://employer.example/careers');
   check('do not flag a UKG substring as an ATS signature', ukgSubstring.kind === 'none');

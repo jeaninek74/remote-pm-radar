@@ -30,6 +30,10 @@ import { haley } from './haley';
 import { zenople } from './zenople';
 import { crelate } from './crelate';
 import { avionte } from './avionte';
+import { adpMyJobs } from './adp-myjobs';
+import { bamboohr } from './bamboohr';
+import { paylocity } from './paylocity';
+import { rippling } from './rippling';
 import {
   adpApplyUrl,
   adpCoordinates,
@@ -1971,6 +1975,10 @@ const ADAPTERS: Record<Ats, (employer: EmployerRow, known?: Set<string>) => Prom
   icims,
   ukg,
   adp,
+  'adp-myjobs': adpMyJobs,
+  bamboohr,
+  paylocity,
+  rippling,
   taleo,
   successfactors,
   neogov,
