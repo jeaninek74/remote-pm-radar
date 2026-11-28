@@ -324,8 +324,8 @@ async function main(): Promise<void> {
   check('UltiPro URL signature is unreadable',
     ukgDetection.kind === 'unreadable' && ukgDetection.platform === 'UKG/UltiPro');
   const ripplingDetection = detect('', 'https://ats.rippling.com/acme/jobs');
-  check('Rippling ATS URL signature is unreadable',
-    ripplingDetection.kind === 'unreadable' && ripplingDetection.platform === 'Rippling');
+  check('Rippling ATS URL is detected as a readable board',
+    ripplingDetection.kind === 'board' && ripplingDetection.ats === 'rippling' && ripplingDetection.slug === 'ats.rippling.com/acme');
   const leverDetection = detect(
     '<a href="https://jobs.lever.co/acme">Jobs</a>',
     'https://www.acme.com/careers',

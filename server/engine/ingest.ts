@@ -45,6 +45,15 @@ class RefreshLockLostError extends Error {
 
 export const SWEEP_EMPLOYER_WHERE = "active = TRUE AND careers_url IS NOT NULL AND ats <> 'browser'";
 
+const normalizedEmployerNameSql = (expression: string): string =>
+  `regexp_replace(lower(regexp_replace(${expression}, '[^a-zA-Z0-9]', '', 'g')), '(incorporated|inc|limited|ltd|company|co|corporation|corp|llc)$', '', 'g')`;
+
+const seedRowsCte = `seed AS (
+  SELECT * FROM unnest(
+    $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[]
+  ) WITH ORDINALITY AS s(name, ats, slug, industry, company_size, hq_state, careers_url, seed_order)
+)`;
+
 export function isRefreshing(): boolean {
   return running;
 }
@@ -96,9 +105,63 @@ export async function archiveNonEmployerBoards(): Promise<{ employers: number; j
 
 export async function seedEmployers(): Promise<number> {
   let inserted = 0;
+  const seededEmployers = employersForRoleFamily(ACTIVE_ROLE_FAMILY.id)
+    .filter((seed) => !isNonEmployerBoard(seed.ats, seed.slug));
+  const seedValues = [
+    seededEmployers.map((seed) => seed.name),
+    seededEmployers.map((seed) => seed.ats),
+    seededEmployers.map((seed) => seed.slug),
+    seededEmployers.map((seed) => seed.industry),
+    seededEmployers.map((seed) => seed.size),
+    seededEmployers.map((seed) => seed.hq),
+    seededEmployers.map((seed) => seed.careersUrl ?? careersUrlFor(seed.ats, seed.slug)),
+  ];
+  await q(
+    `WITH ${seedRowsCte},
+     eligible_seeds AS (
+       SELECT DISTINCT ON (seed.ats, seed.slug)
+              seed.*, ${normalizedEmployerNameSql('seed.name')} AS normalized_name
+         FROM seed
+        WHERE NOT EXISTS (
+          SELECT 1 FROM employers AS board
+           WHERE board.ats = seed.ats AND board.slug = seed.slug
+        )
+        ORDER BY seed.ats, seed.slug, seed.seed_order
+     ),
+     ranked_seeds AS (
+       SELECT eligible_seeds.*,
+              row_number() OVER (PARTITION BY normalized_name ORDER BY seed_order) AS seed_rank
+         FROM eligible_seeds
+     ),
+     manual_candidates AS (
+       SELECT manual.id, ${normalizedEmployerNameSql('manual.name')} AS normalized_name
+         FROM employers AS manual
+        WHERE manual.ats = 'manual'
+     ),
+     ranked_manual AS (
+       SELECT manual_candidates.*,
+              row_number() OVER (PARTITION BY normalized_name ORDER BY id) AS manual_rank
+         FROM manual_candidates
+     ),
+     chosen AS (
+       SELECT ranked_seeds.*, ranked_manual.id AS manual_id
+         FROM ranked_seeds
+         JOIN ranked_manual USING (normalized_name)
+        WHERE ranked_manual.manual_rank = ranked_seeds.seed_rank
+     )
+     UPDATE employers AS existing
+        SET name = chosen.name, ats = chosen.ats, slug = chosen.slug,
+            industry = COALESCE(chosen.industry, existing.industry),
+            company_size = COALESCE(chosen.company_size, existing.company_size),
+            hq_state = COALESCE(chosen.hq_state, existing.hq_state), careers_url = chosen.careers_url,
+            active = TRUE, last_status = NULL, last_error = NULL, fail_count = 0,
+            discovered_via = 'Seed inventory'
+       FROM chosen
+      WHERE existing.id = chosen.manual_id`,
+    seedValues,
+  );
   // Only the employers whose industries this role family actually recruits from.
-  for (const seed of employersForRoleFamily(ACTIVE_ROLE_FAMILY.id)) {
-    if (isNonEmployerBoard(seed.ats, seed.slug)) continue;
+  for (const seed of seededEmployers) {
     const res = await q<{ id: number }>(
       `INSERT INTO employers (name, ats, slug, industry, company_size, hq_state, careers_url, discovered_via, active)
        VALUES ($1,$2,$3,$4,$5,$6,$7,'Seed inventory',TRUE)
@@ -108,14 +171,51 @@ export async function seedEmployers(): Promise<number> {
     );
     inserted += res.length;
   }
+  await q(
+    `WITH ${seedRowsCte},
+     manual_matches AS (
+       SELECT manual.id AS manual_id, board.id AS board_id,
+              row_number() OVER (PARTITION BY manual.id ORDER BY seed.seed_order) AS seed_claim_rank
+         FROM seed
+         JOIN employers AS manual
+           ON manual.ats = 'manual'
+          AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
+         JOIN employers AS board
+           ON board.ats = seed.ats AND board.slug = seed.slug
+     )
+     UPDATE jobs AS job
+        SET employer_id = manual_matches.board_id
+       FROM manual_matches
+      WHERE manual_matches.seed_claim_rank = 1
+        AND job.employer_id = manual_matches.manual_id`,
+    seedValues,
+  );
+  await q(
+    `WITH ${seedRowsCte},
+     manual_matches AS (
+       SELECT manual.id AS manual_id,
+              row_number() OVER (PARTITION BY manual.id ORDER BY seed.seed_order) AS seed_claim_rank
+         FROM seed
+         JOIN employers AS manual
+           ON manual.ats = 'manual'
+          AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
+         JOIN employers AS board
+           ON board.ats = seed.ats AND board.slug = seed.slug
+        WHERE manual.ats = 'manual'
+     )
+     DELETE FROM employers AS manual
+      USING manual_matches
+      WHERE manual.id = manual_matches.manual_id
+        AND manual_matches.seed_claim_rank = 1`,
+    seedValues,
+  );
   for (const manual of MANUAL_EMPLOYERS) {
     const res = await q<{ id: number }>(
       `INSERT INTO employers (name, ats, slug, industry, company_size, hq_state, careers_url, discovered_via, active, last_status)
        SELECT $1,'manual',$2,$3,$4,$5,$6,'50-state careers sweep',FALSE,$7
         WHERE NOT EXISTS (
           SELECT 1 FROM employers
-           WHERE lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g'))
-               = lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g'))
+           WHERE ${normalizedEmployerNameSql('name')} = ${normalizedEmployerNameSql('$1')}
              AND ats <> 'manual'
         )
        ON CONFLICT (ats, slug) DO NOTHING
@@ -150,8 +250,7 @@ export async function seedEmployers(): Promise<number> {
        SELECT $1,'manual',$2,$3,$4,$5,$6,'Ownership watchlist',FALSE,$7
         WHERE NOT EXISTS (
           SELECT 1 FROM employers
-           WHERE lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g'))
-               = lower(regexp_replace($1, '[^a-zA-Z0-9]', '', 'g'))
+           WHERE ${normalizedEmployerNameSql('name')} = ${normalizedEmployerNameSql('$1')}
              AND ats <> 'manual'
         )
        ON CONFLICT (ats, slug) DO UPDATE SET careers_url = EXCLUDED.careers_url
@@ -178,6 +277,12 @@ export function careersUrlFor(ats: string, slug: string): string {
       const coordinates = adpCoordinates(slug);
       return coordinates ? adpBoardUrl(coordinates) : '';
     }
+    case 'adp-myjobs': return `https://myjobs.adp.com/${encodeURIComponent(slug)}/cx`;
+    case 'bamboohr': return `https://${slug}.bamboohr.com/careers`;
+    case 'paylocity': return `https://recruiting.paylocity.com/Recruiting/Jobs/All/${slug}`;
+    case 'rippling': return slug.startsWith('ats.rippling.com/')
+      ? `https://${slug}/jobs`
+      : `https://${slug}.rippling-ats.com/jobs`;
     // Workday slugs carry their own tenant/site pair, e.g. "accenture/AccentureCareers".
     case 'workday': return slug.includes('/') ? `https://${slug.split('/')[0]}.wd1.myworkdayjobs.com/${slug.split('/')[1]}` : '';
     case 'greenhouse': return `https://boards.greenhouse.io/${slug}`;

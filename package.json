@@ -17,6 +17,7 @@
     "check:location": "tsx scripts/check-location.ts",
     "check:dedupe": "tsx scripts/check-dedupe.ts",
     "check:evaluate": "tsx scripts/check-evaluate.ts",
+    "check:resolve": "tsx scripts/check-resolve.ts",
     "check:workday": "tsx scripts/check-workday.ts",
     "check:harvest": "tsx scripts/check-harvest.ts",
     "check:orphan": "tsx scripts/check-orphan.ts",

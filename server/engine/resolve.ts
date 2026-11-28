@@ -24,6 +24,10 @@ const ATS_PATTERNS: { ats: Exclude<Ats, 'workday' | 'recruitee'>; re: RegExp }[]
   { ats: 'ashby', re: /jobs\.ashbyhq\.com\/([a-z0-9-]+)/i },
   { ats: 'workable', re: /apply\.workable\.com\/([a-z0-9-]+)/i },
   { ats: 'smartrecruiters', re: /(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9-]+)/i },
+  { ats: 'adp-myjobs', re: /myjobs\.adp\.com\/(?!(?:public|api|static|assets|cx)(?:\/|[?#"'<>]|$))([a-z0-9_-]+)(?:\/cx)?/i },
+  { ats: 'bamboohr', re: /([a-z0-9-]+)\.bamboohr\.com\/careers(?:\/|$)/i },
+  { ats: 'paylocity', re: /recruiting\.paylocity\.com\/Recruiting\/Jobs\/All\/([0-9a-f-]{36})/i },
+  { ats: 'rippling', re: /(?:([a-z0-9-]+)\.rippling-ats\.com|ats\.rippling\.com\/([a-z0-9-]+))/i },
 ];
 
 function oracleCoordinates(source: string): { host: string; site: string } | null {
@@ -268,7 +272,12 @@ export function detect(html: string, finalUrl: string, skipStaffingBoards = fals
   }
   for (const pattern of ATS_PATTERNS) {
     const match = pattern.re.exec(finalUrl) ?? pattern.re.exec(html);
-    if (match) return { kind: 'board', ats: pattern.ats, slug: match[1].toLowerCase() };
+    if (match) {
+      const slug = pattern.ats === 'rippling'
+        ? (match[2] ? `ats.rippling.com/${match[2]}` : match[1])
+        : match[1];
+      return { kind: 'board', ats: pattern.ats, slug: slug.toLowerCase() };
+    }
   }
   if (!skipStaffingBoards) {
     const haleyHost = haleyCoordinates(html, finalUrl);
@@ -828,6 +837,57 @@ async function validateCandidate(
     const getJson = <T>(url: string) =>
       fetchJson<T>(url, deadline, 'GET', undefined, undefined, useHttpsFallback);
     if (candidate.ats === 'adp') return await validateAdpCandidate(candidate, deadline, useHttpsFallback);
+    if (candidate.ats === 'adp-myjobs') {
+      const config = await getJson<{ clientName?: string; name?: string; orgoid?: string; myJobsToken?: string }>(
+        `https://myjobs.adp.com/public/staffing/v1/career-site/${encodeURIComponent(candidate.slug)}`,
+      );
+      const boardName = config.clientName ?? config.name;
+      if (boardName && !namesAgree(name, boardName)) return { kind: 'unknown', reason: 'ADP MyJobs site name did not match employer' };
+      if (!config.orgoid || !config.myJobsToken) return { kind: 'unknown', reason: 'ADP MyJobs site omitted public listing credentials' };
+      const response = await httpsRequest(
+        'https://my.adp.com/myadp_prefix/mycareer/public/staffing/v1/job-requisitions/apply-custom-filters?$top=1&$skip=0&tz=UTC',
+        { method: 'GET', headers: { Accept: 'application/json', 'Accept-Language': 'en-US', orgoid: config.orgoid, myjobstoken: config.myJobsToken }, timeoutMs: timeoutFor(deadline) },
+      );
+      if (response.status < 200 || response.status >= 300) throw new Error(`ADP MyJobs HTTP ${response.status}`);
+      const data = JSON.parse(response.text) as { count?: number };
+      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `https://myjobs.adp.com/${candidate.slug}/cx`, total: Number(data.count ?? 0) };
+    }
+    if (candidate.ats === 'bamboohr') {
+      const data = await getJson<{ meta?: { totalCount?: number } }>(`https://${candidate.slug}.bamboohr.com/careers/list`);
+      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `https://${candidate.slug}.bamboohr.com/careers`, total: Number(data.meta?.totalCount ?? 0) };
+    }
+    if (candidate.ats === 'paylocity') {
+      const response = await httpsRequest(`https://recruiting.paylocity.com/Recruiting/Jobs/All/${candidate.slug}`, { method: 'GET', headers: { Accept: 'text/html', 'User-Agent': BROWSER_USER_AGENT }, timeoutMs: timeoutFor(deadline) });
+      if (response.status < 200 || response.status >= 300) throw new Error(`Paylocity HTTP ${response.status}`);
+      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `https://recruiting.paylocity.com/Recruiting/Jobs/All/${candidate.slug}`, total: (response.text.match(/job-listing-job-item/gi) ?? []).length };
+    }
+    if (candidate.ats === 'rippling') {
+      const slug = candidate.slug.replace(/^ats\.rippling\.com\//i, '');
+      if (candidate.slug.startsWith('ats.rippling.com/')) {
+        const boardBase = `https://ats.rippling.com/${slug}`;
+        const data = await fetchJson<unknown>(
+          `https://api.rippling.com/platform/api/ats/v1/board/${encodeURIComponent(slug)}/jobs`,
+          deadline,
+        );
+        const rows = Array.isArray(data) ? data
+          : data && typeof data === 'object'
+            ? Object.values(data as Record<string, unknown>).find(Array.isArray) as unknown[] | undefined ?? []
+            : [];
+        const page = await httpsRequest(`${boardBase}/jobs`, { method: 'GET', headers: { Accept: 'text/html', 'User-Agent': BROWSER_USER_AGENT }, timeoutMs: timeoutFor(deadline) }).catch(() => null);
+        const title = page?.status && page.status >= 200 && page.status < 300
+          ? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(page.text)?.[1]?.replace(/&amp;/gi, '&')
+          : null;
+        const pageTitle = title?.split('|').pop()?.trim() ?? null;
+        if (pageTitle && !namesAgree(name, pageTitle)) return { kind: 'unknown', reason: 'Rippling board name did not match employer' };
+        return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `${boardBase}/jobs`, total: rows.length };
+      }
+      const boardBase = `https://${slug}.rippling-ats.com`;
+      const response = await httpsRequest(`${boardBase}/api/rss.xml`, { method: 'GET', headers: { Accept: 'application/rss+xml,text/xml', 'User-Agent': BROWSER_USER_AGENT }, timeoutMs: timeoutFor(deadline) });
+      if (response.status < 200 || response.status >= 300) throw new Error(`Rippling HTTP ${response.status}`);
+      const boardName = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(response.text)?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/\s+Jobs\s*$/i, '').trim();
+      if (boardName && !namesAgree(name, boardName)) return { kind: 'unknown', reason: 'Rippling board name did not match employer' };
+      return { kind: 'board', ats: candidate.ats, slug: candidate.slug, careersUrl: `${boardBase}/jobs`, total: (response.text.match(/<item\b/gi) ?? []).length };
+    }
     if (candidate.ats === 'ukg') return await validateUkgCandidate(name, candidate, deadline);
     if (candidate.ats === 'taleo') return await validateTaleoCandidate(name, candidate, deadline);
     if (candidate.ats === 'successfactors') {

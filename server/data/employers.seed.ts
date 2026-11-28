@@ -6,9 +6,9 @@ export interface SeedEmployer {
   name: string;
   ats: Ats;
   slug: string;
-  industry: string;
-  size: CompanySize;
-  hq: string;
+  industry: string | null;
+  size: CompanySize | null;
+  hq: string | null;
   /**
    * Role families this employer is a productive source for. Derived from the
    * industry unless a row overrides it, so the registry carries no assumption
@@ -937,6 +937,22 @@ const PORTAL_FEED_SEEDS: SeedEmployer[] = [
   },
 ];
 
+const BLACK_OWNED_BOARD_SEEDS: SeedEmployer[] = [
+  { name: 'Adams Communication & Engineering Technology Inc.', ats: 'adp', slug: '681d5b8e-72d4-432f-a659-5a8e4b91db49', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Government Contracting') },
+  { name: 'Banneker Ventures L.L.C.', ats: 'adp', slug: 'f961467d-03b2-4f5c-8f81-829db0c2159a', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Construction') },
+  { name: 'Jackmont Hospitality Inc.', ats: 'adp', slug: '0a88edfc-f851-4086-a119-fb6273d6923a', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Hospitality') },
+  { name: 'Salamander Hotels & Resorts', ats: 'adp', slug: 'c03e71a7-4ac8-448f-acc1-0ed100b11d1e', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Hospitality') },
+  { name: 'Logistics Systems Inc.', ats: 'adp', slug: '2d4cac30-d1b8-499e-b52b-49a4019624a2', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Logistics') },
+  { name: 'Harbor Bankshares Corp. (The Harbor Bank of Maryland)', ats: 'adp', slug: '58083538-4510-47cf-82e8-494db6cb300c', industry: 'Financial Services', size: null, hq: null, roleFamilies: familiesForIndustry('Financial Services') },
+  { name: 'MINACT Inc.', ats: 'ukg', slug: 'recruiting2.ultipro.com/MIN1031MINA/165707a5-0f11-4f90-b845-4856b00cc1cc', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Human Services'), careersUrl: 'https://recruiting2.ultipro.com/MIN1031MINA/JobBoard/165707a5-0f11-4f90-b845-4856b00cc1cc' },
+  { name: 'Urban One Inc.', ats: 'adp', slug: 'ec7ee775-68fd-42a7-89a5-d8e1ff330cbf', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Media') },
+  { name: 'H. J. Russell & Co.', ats: 'ukg', slug: 'recruiting.ultipro.com/CON1048CIHJR/884650c0-f9d3-449d-add0-444e8baa13c0', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Construction'), careersUrl: 'https://recruiting.ultipro.com/CON1048CIHJR/JobBoard/884650c0-f9d3-449d-add0-444e8baa13c0' },
+  { name: 'World Wide Technology', ats: 'adp-myjobs', slug: 'wwtexternalcareersite', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('IT Consulting'), careersUrl: 'https://myjobs.adp.com/wwtexternalcareersite/cx' },
+  { name: 'Powers & Sons Construction Co. Inc.', ats: 'bamboohr', slug: 'powersandsons', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Construction'), careersUrl: 'https://powersandsons.bamboohr.com/careers' },
+  { name: 'Systems Application and Technologies Inc. (SA-TECH)', ats: 'paylocity', slug: '14bb98e5-6efc-4bd8-b6d7-b899ea185e15', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('Government Contracting'), careersUrl: 'https://recruiting.paylocity.com/Recruiting/Jobs/All/14bb98e5-6efc-4bd8-b6d7-b899ea185e15/Systems-Application-Technologies-Inc' },
+  { name: 'Bithgroup Technologies', ats: 'rippling', slug: 'bithgroup-technologies', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('IT Consulting'), careersUrl: 'https://bithgroup-technologies.rippling-ats.com/jobs' },
+];
+
 export const SEED_EMPLOYERS: SeedEmployer[] = [
   ...RAW.map(([name, ats, slug, industry, size, hq, explicitFamilies]) => ({
     name, ats, slug, industry, size, hq,
@@ -944,6 +960,7 @@ export const SEED_EMPLOYERS: SeedEmployer[] = [
   })),
   ...WORKDAY_SEEDS,
   ...PORTAL_FEED_SEEDS,
+  ...BLACK_OWNED_BOARD_SEEDS,
 ];
 
 /**

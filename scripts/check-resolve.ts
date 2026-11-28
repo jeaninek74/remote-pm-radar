@@ -1,4 +1,5 @@
 import { parseNeogovFeed } from '../server/engine/neogov';
+import { bamboohrWorkplaceType } from '../server/engine/bamboohr';
 import { detect, namesAgree, neogovVerbiageMatches, resolveBoard } from '../server/engine/resolve';
 
 let failures = 0;
@@ -59,6 +60,40 @@ async function main(): Promise<void> {
   check('detect ADP Workforce Now CID from an encoded iframe URL',
     adpIframe.kind === 'board' && adpIframe.ats === 'adp'
       && adpIframe.slug === '856f0547-6210-4057-add7-4ef48d092619');
+  const adpMyJobs = detect('', 'https://myjobs.adp.com/wwtexternalcareersite/cx');
+  check('detect ADP MyJobs site', adpMyJobs.kind === 'board' && adpMyJobs.ats === 'adp-myjobs' && adpMyJobs.slug === 'wwtexternalcareersite');
+  for (const segment of ['public', 'api', 'static', 'assets', 'cx']) {
+    const reserved = detect('', `https://myjobs.adp.com/${segment}/staffing/v1/career-site`);
+    check(`ignore reserved ADP MyJobs path ${segment}`, reserved.kind !== 'board' || reserved.ats !== 'adp-myjobs');
+  }
+  const greenhousePreferred = detect(
+    '<a href="https://powersandsons.bamboohr.com/careers/list">BambooHR</a><a href="https://boards.greenhouse.io/acme">Greenhouse</a>',
+    'https://employer.example/careers',
+  );
+  check('preserve Greenhouse precedence over BambooHR link',
+    greenhousePreferred.kind === 'board' && greenhousePreferred.ats === 'greenhouse' && greenhousePreferred.slug === 'acme');
+  const greenhouseWithRippling = detect(
+    '<a href="https://bithgroup-technologies.rippling-ats.com/jobs">Rippling</a><a href="https://boards.greenhouse.io/acme">Greenhouse</a>',
+    'https://employer.example/careers',
+  );
+  check('preserve Greenhouse precedence over Rippling link',
+    greenhouseWithRippling.kind === 'board' && greenhouseWithRippling.ats === 'greenhouse' && greenhouseWithRippling.slug === 'acme');
+  const bamboohr = detect('', 'https://powersandsons.bamboohr.com/careers/list');
+  check('detect BambooHR tenant', bamboohr.kind === 'board' && bamboohr.ats === 'bamboohr' && bamboohr.slug === 'powersandsons');
+  const bambooRemote = bamboohrWorkplaceType('1', false);
+  check('map BambooHR location type 1 to remote', bambooRemote.workplaceType === 'remote' && bambooRemote.isRemote === true);
+  const bambooHybrid = bamboohrWorkplaceType('2', true);
+  check('map BambooHR location type 2 to hybrid, not remote',
+    bambooHybrid.workplaceType === 'hybrid' && bambooHybrid.isRemote !== true);
+  const bambooOnsite = bamboohrWorkplaceType('0', true);
+  check('map BambooHR location type 0 to onsite, not remote',
+    bambooOnsite.workplaceType === 'onsite' && bambooOnsite.isRemote !== true);
+  const paylocity = detect('', 'https://recruiting.paylocity.com/Recruiting/Jobs/All/14bb98e5-6efc-4bd8-b6d7-b899ea185e15/Systems-Application-Technologies-Inc');
+  check('detect Paylocity company GUID', paylocity.kind === 'board' && paylocity.ats === 'paylocity' && paylocity.slug === '14bb98e5-6efc-4bd8-b6d7-b899ea185e15');
+  const ripplingSubdomain = detect('', 'https://bithgroup-technologies.rippling-ats.com/jobs');
+  check('detect Rippling ATS subdomain', ripplingSubdomain.kind === 'board' && ripplingSubdomain.ats === 'rippling' && ripplingSubdomain.slug === 'bithgroup-technologies');
+  const ripplingHost = detect('', 'https://ats.rippling.com/acme/jobs');
+  check('detect Rippling ATS host', ripplingHost.kind === 'board' && ripplingHost.ats === 'rippling' && ripplingHost.slug === 'ats.rippling.com/acme');
 
   const ukgSubstring = detect('<main>ukgtools helps teams hire</main>', 'https://employer.example/careers');
   check('do not flag a UKG substring as an ATS signature', ukgSubstring.kind === 'none');
