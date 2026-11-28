@@ -20,6 +20,21 @@ interface BambooJob {
   salary?: string | null;
 }
 
+export function bamboohrWorkplaceType(
+  value: unknown,
+  explicitlyRemote: boolean,
+): { workplaceType: string | null; isRemote: boolean | null } {
+  const locationType = String(value ?? '').trim().toLowerCase();
+  const isHybrid = locationType === '2' || /hybrid/i.test(locationType);
+  const isOnsite = locationType === '0' || /on.?site/i.test(locationType);
+  const isRemote = !isHybrid && !isOnsite
+    && (locationType === '1' || explicitlyRemote || /remote/i.test(locationType));
+  return {
+    workplaceType: isHybrid ? 'hybrid' : isOnsite ? 'onsite' : isRemote ? 'remote' : null,
+    isRemote: isRemote || null,
+  };
+}
+
 async function getJson<T>(url: string, deadline: number): Promise<T> {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new Error('employer budget exceeded');
@@ -78,13 +93,16 @@ export async function bamboohr(employer: EmployerRow, known?: Set<string>): Prom
     }
     const opening = detail.result?.jobOpening ?? row;
     const detailLocation = locationOf(opening) || location;
-    const isRemote = opening.isRemote === true || row.isRemote === true || /remote/i.test(opening.locationType ?? row.locationType ?? '');
+    const { workplaceType, isRemote } = bamboohrWorkplaceType(
+      opening.locationType ?? row.locationType,
+      opening.isRemote === true || row.isRemote === true,
+    );
     const html = opening.description ?? '';
     const text = stripHtml(html);
     jobs.push({
       source, ats: 'bamboohr', board: tenant, externalId: id, company: employer.name,
       title: opening.jobOpeningName ?? title, locations: detailLocation ? [detailLocation] : [],
-      workplaceType: isRemote ? 'remote' : null, isRemote: isRemote || null,
+      workplaceType, isRemote: isRemote || null,
       descriptionHtml: html || null, descriptionText: text || null, applyUrl, linkType: 'employer',
       postedAt: opening.postedDate ?? opening.datePosted ?? row.postedDate ?? row.datePosted ?? null,
       salary: parseSalaryFromText(opening.compensation ?? opening.salary ?? text, 'BambooHR posting'),

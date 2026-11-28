@@ -19,15 +19,15 @@ const BROWSER_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (
 const WORKDAY_URL = /https?:\/\/([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([^"'?#\s/]+)/i;
 const UKG_URL = /https?:\/\/((?:recruiting2?\.ultipro\.com|[a-z0-9-]+\.rec\.pro\.ukg\.net))\/([A-Za-z0-9]+)\/JobBoard\/([0-9a-f-]{36})/i;
 const ATS_PATTERNS: { ats: Exclude<Ats, 'workday' | 'recruitee'>; re: RegExp }[] = [
-  { ats: 'adp-myjobs', re: /myjobs\.adp\.com\/([a-z0-9_-]+)(?:\/cx)?/i },
-  { ats: 'bamboohr', re: /([a-z0-9-]+)\.bamboohr\.com\/careers(?:\/|$)/i },
-  { ats: 'paylocity', re: /recruiting\.paylocity\.com\/Recruiting\/Jobs\/All\/([0-9a-f-]{36})/i },
-  { ats: 'rippling', re: /(?:([a-z0-9-]+)\.rippling-ats\.com|ats\.rippling\.com\/([a-z0-9-]+))/i },
   { ats: 'greenhouse', re: /(?:boards|job-boards)\.greenhouse\.io\/(?:embed\/job_board\?for=)?([a-z0-9-]+)/i },
   { ats: 'lever', re: /jobs\.lever\.co\/([a-z0-9-]+)/i },
   { ats: 'ashby', re: /jobs\.ashbyhq\.com\/([a-z0-9-]+)/i },
   { ats: 'workable', re: /apply\.workable\.com\/([a-z0-9-]+)/i },
   { ats: 'smartrecruiters', re: /(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9-]+)/i },
+  { ats: 'adp-myjobs', re: /myjobs\.adp\.com\/(?!(?:public|api|static|assets|cx)(?:\/|[?#"'<>]|$))([a-z0-9_-]+)(?:\/cx)?/i },
+  { ats: 'bamboohr', re: /([a-z0-9-]+)\.bamboohr\.com\/careers(?:\/|$)/i },
+  { ats: 'paylocity', re: /recruiting\.paylocity\.com\/Recruiting\/Jobs\/All\/([0-9a-f-]{36})/i },
+  { ats: 'rippling', re: /(?:([a-z0-9-]+)\.rippling-ats\.com|ats\.rippling\.com\/([a-z0-9-]+))/i },
 ];
 
 function oracleCoordinates(source: string): { host: string; site: string } | null {

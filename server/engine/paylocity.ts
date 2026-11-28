@@ -96,6 +96,41 @@ function postingFromHtml(html: string): Record<string, unknown> | null {
   return null;
 }
 
+function paylocityDescriptionFromHtml(html: string): string {
+  const container = /<div\b[^>]*class=(["'])[^"']*\bjob-preview-details\b[^"']*\1[^>]*>/gi.exec(html);
+  if (!container) return '';
+  const start = container.index + container[0].length;
+  const divTags = /<\/?div\b[^>]*>/gi;
+  divTags.lastIndex = start;
+  let depth = 1;
+  for (let tag = divTags.exec(html); tag; tag = divTags.exec(html)) {
+    if (/^<\//.test(tag[0])) depth -= 1;
+    else if (!/\/>$/.test(tag[0])) depth += 1;
+    if (depth === 0) return html.slice(start, tag.index).trim();
+  }
+  return '';
+}
+
+function paylocityLocation(row: PublicJob, posting?: Record<string, unknown> | null): string {
+  const jobLocation = row.JobLocation;
+  const structuredLocation = posting?.jobLocation;
+  const structuredAddress = Array.isArray(structuredLocation) ? structuredLocation[0] : structuredLocation;
+  const address = structuredAddress && typeof structuredAddress === 'object'
+    ? (structuredAddress as Record<string, unknown>).address as Record<string, unknown> | undefined : undefined;
+  const addressCountry = address?.addressCountry;
+  const country = addressCountry && typeof addressCountry === 'object'
+    ? (addressCountry as Record<string, unknown>).name ?? (addressCountry as Record<string, unknown>).addressCountry
+    : addressCountry;
+  return [
+    row.LocationName,
+    jobLocation?.Name,
+    [jobLocation?.City, jobLocation?.State, jobLocation?.Country].filter(Boolean).join(', '),
+    [address?.addressLocality, address?.addressRegion, country].filter(Boolean).join(', '),
+    row.location,
+    row.locationName,
+  ].map((value) => String(value ?? '').trim()).find(Boolean) ?? '';
+}
+
 export async function paylocity(employer: EmployerRow, known?: Set<string>): Promise<BoardFetchResult> {
   const guid = employer.slug.trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(guid)) {
@@ -118,21 +153,20 @@ export async function paylocity(employer: EmployerRow, known?: Set<string>): Pro
     if (Date.now() >= deadline) { truncated = true; break; }
     const source = `paylocity:${guid}`;
     const applyUrl = String(row.applyUrl ?? `https://recruiting.paylocity.com/Recruiting/Jobs/Details/${encodeURIComponent(id)}`);
+    const listLocation = paylocityLocation(row);
     if (known?.has(`${source}:${id}`)) {
-      jobs.push({ source, ats: 'paylocity', board: guid, externalId: id, company: employer.name, title, locations: row.LocationName ? [row.LocationName] : [], applyUrl, linkType: 'employer', unchanged: true });
+      jobs.push({ source, ats: 'paylocity', board: guid, externalId: id, company: employer.name, title, locations: listLocation ? [listLocation] : [], applyUrl, linkType: 'employer', unchanged: true });
       continue;
     }
     const detail = await getText(applyUrl, deadline).catch(() => { truncated = true; return ''; });
     const posting = postingFromHtml(detail);
-    const detailHtml = String(posting?.description ?? row.descriptionHtml ?? row.description ?? row.Description ?? detail);
+    const detailHtml = [
+      posting?.description,
+      paylocityDescriptionFromHtml(detail),
+    ].map((value) => String(value ?? '').trim()).find(Boolean) ?? '';
+    if (!detailHtml) truncated = true;
     const descriptionText = stripHtml(decode(String(detailHtml)));
-    const jobLocation = posting?.jobLocation;
-    const structuredLocation = Array.isArray(jobLocation) ? jobLocation[0] : jobLocation;
-    const address = structuredLocation && typeof structuredLocation === 'object'
-      ? (structuredLocation as Record<string, unknown>).address as Record<string, unknown> | undefined : undefined;
-    const location = String(row.LocationName ?? row.JobLocation?.Name ?? [row.JobLocation?.City, row.JobLocation?.State, row.JobLocation?.Country].filter(Boolean).join(', ')
-      ?? [address?.addressLocality, address?.addressRegion, address?.addressCountry].filter(Boolean).join(', ')
-      ?? row.location ?? row.locationName ?? '');
+    const location = paylocityLocation(row, posting);
     const isRemote = row.IsRemote === true || row.isRemote === true || posting?.jobLocationType === 'TELECOMMUTE' || /\bremote\b/i.test(location);
     const baseSalary = posting?.baseSalary;
     const salaryRecord = baseSalary && typeof baseSalary === 'object' ? baseSalary as Record<string, unknown> : {};
