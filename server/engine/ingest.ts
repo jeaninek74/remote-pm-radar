@@ -151,8 +151,9 @@ export async function seedEmployers(): Promise<number> {
      )
      UPDATE employers AS existing
         SET name = chosen.name, ats = chosen.ats, slug = chosen.slug,
-            industry = chosen.industry, company_size = chosen.company_size,
-            hq_state = chosen.hq_state, careers_url = chosen.careers_url,
+            industry = COALESCE(chosen.industry, existing.industry),
+            company_size = COALESCE(chosen.company_size, existing.company_size),
+            hq_state = COALESCE(chosen.hq_state, existing.hq_state), careers_url = chosen.careers_url,
             active = TRUE, last_status = NULL, last_error = NULL, fail_count = 0,
             discovered_via = 'Seed inventory'
        FROM chosen
