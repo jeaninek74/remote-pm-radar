@@ -13,12 +13,13 @@ import { HowTo } from './components/HowTo';
 import { buildIdFromDocument, reloadIfBuildChanged } from './buildVersion';
 import { compareJobsByPostedDate } from './job-sort';
 
-type TabKey = 'tab0' | 'tab1' | 'tab2' | 'queue' | 'archive' | 'employers' | 'history';
+type TabKey = 'tab0' | 'tab1' | 'tab2' | 'local' | 'queue' | 'archive' | 'employers' | 'history';
 
 const TAB_LABELS: Record<TabKey, string> = {
   tab0: '$90K–$110K',
   tab1: '$110K–$150K',
   tab2: '$150K+',
+  local: 'Near Lake Elsinore',
   queue: 'Needs verification',
   archive: 'Archived',
   employers: 'Employer database',
@@ -267,7 +268,7 @@ export default function App() {
   }, []);
 
   const tabJobs = useMemo(() => {
-    const bucket = tab === 'tab0' ? 'tab0' : tab === 'tab1' ? 'tab1' : tab === 'tab2' ? 'tab2' : tab === 'queue' ? 'queue' : 'archived';
+    const bucket = tab === 'tab0' ? 'tab0' : tab === 'tab1' ? 'tab1' : tab === 'tab2' ? 'tab2' : tab === 'local' ? 'local' : tab === 'queue' ? 'queue' : 'archived';
     return jobs.filter((job) => job.bucket === bucket);
   }, [jobs, tab]);
 
@@ -280,7 +281,7 @@ export default function App() {
 
     const filtered = tabJobs.filter((job) => {
       if (needle) {
-        const haystack = `${job.title} ${job.company} ${job.industry ?? ''} ${job.descriptionExcerpt}`.toLowerCase();
+        const haystack = `${job.title} ${job.company} ${job.industry ?? ''} ${job.descriptionExcerpt} ${tab === 'local' ? job.remoteStatus : ''}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
       if (filters.category !== 'All' && job.category !== filters.category) return false;
@@ -322,6 +323,7 @@ export default function App() {
     tab0: jobs.filter((job) => job.bucket === 'tab0').length,
     tab1: jobs.filter((job) => job.bucket === 'tab1').length,
     tab2: jobs.filter((job) => job.bucket === 'tab2').length,
+    local: jobs.filter((job) => job.bucket === 'local').length,
     queue: jobs.filter((job) => job.bucket === 'queue').length,
     archive: jobs.filter((job) => job.bucket === 'archived').length,
     employers: employers.length || boot?.stats.employersTracked || 0,
@@ -344,6 +346,14 @@ export default function App() {
   }
 
   const emptyState = () => {
+    if (tab === 'local') {
+      return (
+        <div className="empty">
+          <h3>No nearby on-site or hybrid roles yet</h3>
+          <p>Project and program roles within the local-area radius will appear here at any pay level.</p>
+        </div>
+      );
+    }
     if (tab === 'queue') {
       return (
         <div className="empty">
@@ -406,15 +416,17 @@ export default function App() {
                 <span>{boot?.profile ? splitBoardName(boot.profile.boardName)[1] : 'Radar'}</span>
               </h1>
               <div className="tagline">
-                {boot?.profile?.roleFamilyLabel ?? 'Remote roles'} · fully remote ·{' '}
+                {boot?.profile?.roleFamilyLabel ?? 'Remote roles'} · fully remote for remote tabs
+                {boot?.profile.localArea ? ` · on-site/hybrid near ${boot.profile.localArea.label}` : ''} ·{' '}
                 {boot?.profile?.eligibleStates?.length
                   ? `${boot.profile.eligibleStates.join(', ')}-eligible`
                   : 'US-eligible'}
               </div>
             </div>
             <p className="masthead-sub">
-              Verified against employer career sites every thirty minutes. Two salary bands, one verification queue,
-              and every field traceable to a source — no estimated salaries, no hybrid roles wearing a remote badge.
+              Verified against employer career sites every thirty minutes. Remote salary bands and a separate local-area
+              bucket, when configured, with every field traceable to a source — no estimated salaries, no hybrid roles
+              wearing a remote badge.
             </p>
           </div>
           <div className="masthead-actions">
@@ -450,17 +462,19 @@ export default function App() {
         </div>
       ) : null}
 
-      {boot ? <KpiBand stats={boot.stats} nextRefresh={boot.nextRefresh} cronEnabled={boot.cronEnabled} cronExpression={boot.cronExpression} /> : null}
+      {boot ? <KpiBand stats={boot.stats} localArea={boot.profile.localArea} nextRefresh={boot.nextRefresh} cronEnabled={boot.cronEnabled} cronExpression={boot.cronExpression} /> : null}
 
       <nav className="tabbar">
         <div className="tabbar-inner">
-          {(Object.keys(TAB_LABELS) as TabKey[]).map((key) => (
+          {(Object.keys(TAB_LABELS) as TabKey[]).filter((key) => key !== 'local' || Boolean(boot?.profile.localArea)).map((key) => (
             <button
               key={key}
               className={`tab${tab === key ? ' active' : ''}`}
               onClick={() => { setTab(key); setSelectedId(null); }}
             >
-              {TAB_LABELS[key]}
+              {key === 'local' && boot?.profile.localArea
+                ? `Near ${boot.profile.localArea.label.split(',')[0]}`
+                : TAB_LABELS[key]}
               <span className="count">{counts[key]}</span>
             </button>
           ))}
@@ -508,11 +522,11 @@ export default function App() {
       </footer>
 
       {selected ? (
-        <JobDrawer job={selected} onClose={() => setSelectedId(null)} onUpdated={handleUpdated}
+        <JobDrawer job={selected} localAreaLabel={boot?.profile.localArea?.label} onClose={() => setSelectedId(null)} onUpdated={handleUpdated}
           saveTracking={saveTrackingWhilePending} />
       ) : null}
 
-      {showHowTo ? <HowTo onClose={() => setShowHowTo(false)} windowDays={windowDays} /> : null}
+      {showHowTo ? <HowTo onClose={() => setShowHowTo(false)} windowDays={windowDays} localArea={boot?.profile.localArea ?? null} /> : null}
 
       {toast ? <div className={`toast${toast.error ? ' error' : ''}`}>{toast.text}</div> : null}
     </div>

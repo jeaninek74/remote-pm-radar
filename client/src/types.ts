@@ -1,6 +1,13 @@
-export type Bucket = 'tab0' | 'tab1' | 'tab2' | 'unsalaried' | 'queue' | 'archived';
+export type Bucket = 'tab0' | 'tab1' | 'tab2' | 'local' | 'unsalaried' | 'queue' | 'archived';
 export type Category = 'Technical' | 'Nontechnical' | 'Hybrid';
 export type Urgency = 'High' | 'Medium' | 'Low' | 'Unknown';
+
+export interface LocalArea {
+  label: string;
+  lat: number;
+  lon: number;
+  radiusMiles: number;
+}
 
 export interface Job {
   id: number;
@@ -56,6 +63,7 @@ export interface Stats {
   tab0: number;
   tab1: number;
   tab2: number;
+  local: number;
   newToday: number;
   new24h: number;
   nontechnical: number;
@@ -163,6 +171,7 @@ export interface Bootstrap {
     windowDays: number;
     bands: { tab0: { min: number; max: number | null; label: string }; tab1: { min: number; max: number | null; label: string }; tab2: { min: number; max: number | null; label: string } };
     eligibleStates: string[];
+    localArea: LocalArea | null;
     source: string;
   };
   refreshing: boolean;

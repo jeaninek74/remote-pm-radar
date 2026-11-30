@@ -8,5 +8,11 @@
     "tab2": { "min": 150000, "max": null, "label": "$150K+" }
   },
   "eligibleStates": ["CA"],
-  "requireEligibleState": true
+  "requireEligibleState": true,
+  "localArea": {
+    "label": "Lake Elsinore, CA",
+    "lat": 33.685956,
+    "lon": -117.335404,
+    "radiusMiles": 30
+  }
 }

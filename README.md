@@ -1,8 +1,9 @@
 # Remote PM Radar
 
 A self-hosted job radar for Jeanine Kendricks: fully remote **Project / Program Manager** roles that are
-California-eligible, posted in the last 14 days, with a published base salary that clears either
-**$110,000–$149,999** or **$150,000+**.
+California-eligible, posted in the last 14 days, with a published base salary in one of the configured bands.
+The default profile also has a separate **Near Lake Elsinore** tab for on-site and hybrid project/program roles
+within 30 miles, at any pay level, including postings without published pay.
 
 It never ingests third-party feeds. It reads employer applicant-tracking
 systems (Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters) directly, applies a fixed rule set, records why every job did or did not
@@ -12,9 +13,9 @@ earn a place, and never invents a salary.
 
 ## What it does every cycle
 
-1. **Searches the employer database** — every employer with a public job feed, in rotation, 200 per cycle.
+1. **Searches the employer database** — every active employer with a public job feed, with no per-cycle count cap.
 2. **Discovers new employers** — probes the discovery queue (startup, nonprofit and state registries) for a
-   Greenhouse / Ashby / Lever / SmartRecruiters / Workable board, 60 per cycle. The queue is fed by
+   Greenhouse / Ashby / Lever / SmartRecruiters / Workable board, with no per-cycle count cap. The queue is fed by
    `scripts/seed-discovery-queue.ts` from public registries — the Y Combinator directory (active US companies,
    8–600 staff) and the IRS exempt-organisation master file ($25M+ income) — never from job boards:
    Himalayas, Remotive and Remote OK were removed on 6 Nov 2026 (RULES.md §2).
@@ -28,16 +29,20 @@ Runs on boot, every thirty minutes (`*/30 * * * *` UTC, via the in-container cro
 
 ## Placement rules
 
-A job reaches a salary tab only if **all** of these hold:
+A job reaches a remote salary tab only if **all** of these hold:
 
 | Rule | Detail |
 | --- | --- |
 | Title | Project / Program Manager family (incl. Technical Program Manager, PMO, Delivery/Implementation Manager, Program Lead, Chief of Staff). Product Manager and Scrum Master are explicitly excluded. |
-| Remote | Posting states fully remote / distributed / anywhere. Hybrid, "remote-first with office", and city-only postings are rejected. |
+| Remote | Posting states fully remote / distributed / anywhere. Hybrid, "remote-first with office", and city-only postings do not enter the remote tabs. |
 | Posting age | Original posting date within **14 days** (extended from 7 on 6 Nov 2026; `JOB_WINDOW_DAYS=7` restores the original rule). A last-updated timestamp is **not** accepted as a posting date. |
 | California | US-wide remote, CA-named, or a state list including CA. An unstated state is **kept and shown** ("CA not stated") rather than excluded. Only explicit exclusions and non-US postings are rejected. |
 | Salary | Classified on the **published minimum**, never the maximum: $110,000–$149,999 → Tab 1, ≥ $150,000 → Tab 2. Hourly contracts are annualised at 2,080 hours, placed on the band that figure falls into, and always shown with the hourly rate — never as guaranteed salary. No published base salary or OTE-only → the **Pay not published** tab (live, outside both bands, no estimate; Jeanine's 6 Nov 2026 instruction). |
 | Link | The application link must be the employer's own posting. A link that cannot be confirmed as the employer's own is queued, never shown as a role. |
+
+The default **Near Lake Elsinore** bucket is separate from the remote salary and Pay not published tabs.
+It accepts on-site and hybrid project/program roles within the configured 30-mile radius regardless of salary;
+remote roles and the immediate-hire strip remain remote-only.
 
 Everything that fails one of the *soft* rules lands in **Needs verification** with the reason attached, so a
 human can still act on it. Jobs that are plainly out of scope (not remote, non-US, state-restricted) are not stored.
@@ -92,12 +97,12 @@ DATABASE_URL=... npx tsx scripts/migrate.ts                            # create 
 | `REFRESH_CRON` | `*/30 * * * *` | Cron expression (UTC). |
 | `EMPLOYERS_PER_RUN` | `0` | `0` = no cap: every active board is searched every slot. A positive number restores a rotating slice. |
 | `JOB_WINDOW_DAYS` | `14` | Posting window; `7` restores the master prompt's original rule. |
-| `FEED_PAGES` | `12` | Pages of 100 read from boards that paginate (SmartRecruiters). |
+| `FEED_PAGES` | `0` | `0` = read all pages from boards that paginate (SmartRecruiters). |
 | `EMPLOYER_BUDGET_MS` | `120000` | Wall-clock budget for paging one employer's board (Workday). |
-| `DISCOVER_PER_RUN` | `60` | Companies from the discovery queue probed for a board per cycle (4 in parallel). |
+| `DISCOVER_PER_RUN` | `0` | `0` = no per-cycle company-count cap; the discovery time budget still applies. |
 | `DISCOVER_BUDGET_MS` | `90000` | Wall-clock budget for discovery inside one cycle. |
-| `LINK_CHECKS_PER_RUN` | `35` | Application links re-verified per cycle. |
-| `FETCH_CONCURRENCY` | `7` | Parallel board requests. |
+| `LINK_BUDGET_MS` | `240000` | Wall-clock budget for verifying application links; no per-cycle count cap. |
+| `FETCH_CONCURRENCY` | `10` | Parallel board requests. |
 | `FETCH_TIMEOUT_MS` | `20000` | Per-request timeout. |
 | `PG_POOL_MAX` | `8` | Postgres pool size (Neon rejects too many simultaneous handshakes). |
 | `PG_LOCK_HEARTBEAT_MS` | `60000` | Keeps the refresh-lock transaction alive past Neon's 5-minute idle-in-transaction timeout. |
@@ -109,7 +114,7 @@ amend it). "Proven by" names the DB-free script that exercises the rule; run the
 
 | Master prompt rule | Enforced in | Proven by |
 | --- | --- | --- |
-| Fully remote only; hybrid / on-site / commuting / heavy travel excluded (§6) | `server/engine/location.ts`, `ingest.ts#evaluateRaw` (queued with the reason, never tabbed) | `scripts/check-remote.ts` (needs a DB) |
+| Remote salary/pay tabs stay fully remote; nearby on-site/hybrid roles use their separate local bucket | `server/engine/local-area.ts`, `ingest.ts#evaluateRawDetailed` | `scripts/check-local-area.ts`, `scripts/check-evaluate.ts` |
 | California eligibility; other-state residency excluded; unstated CA kept and flagged (§6, RULES §2) | `location.ts` | same |
 | Posting window, archive when it lapses, unknown date never tabbed (§11; 14 days per RULES §4) | `server/config.ts` `RULES.windowDays`, `ingest.ts` | `scripts/check-parse.ts`, the Workday date helper `workdayPostedDate` |
 | Salary tabs use the published minimum; hourly at 2,080 h (§5) | `server/engine/salary.ts` | `scripts/check-salary.ts` |
@@ -132,7 +137,7 @@ instruction (14-day window, "CA not stated" kept visible, no-salary roles shown 
 
 ## Exporting
 
-- `GET /api/export.xlsx` — full workbook: both salary tabs, verification queue, archive, summary, employer
+- `GET /api/export.xlsx` — full workbook: salary tabs, the configured local-area tab, verification queue, archive, summary, employer
   database with ownership sourcing, refresh history.
 - `GET /api/export.csv?bucket=tab1` — current view only.
 

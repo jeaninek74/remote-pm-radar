@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { Job } from '../types';
+import type { Job, LocalArea } from '../types';
 import { compareJobsByPostedDate } from '../job-sort';
 import {
   ageLabel, caBadge, categoryLabel, dateLabel, foundLabel, isNewlyFound,
   isLocationBlocked, isPayOnlyBlocker, salaryLabel, salarySubLabel,
 } from '../lib';
 
-type BoardTab = 'tab0' | 'tab1' | 'tab2' | 'nopay' | 'tracked';
+type BoardTab = 'tab0' | 'tab1' | 'tab2' | 'local' | 'nopay' | 'tracked';
 type Category = 'all' | 'Nontechnical' | 'Technical' | 'Hybrid';
 
 const TABS: { key: BoardTab; name: string; range: string }[] = [
@@ -38,6 +38,7 @@ interface Props {
   profile?: {
     boardName: string;
     bands: { tab0: { label: string }; tab1: { label: string }; tab2: { label: string } };
+    localArea: LocalArea | null;
   };
   jobs: Job[];
   refreshing: boolean;
@@ -67,11 +68,23 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
   const tab0 = useMemo(() => open.filter((job) => job.bucket === 'tab0'), [open]);
   const tab1 = useMemo(() => open.filter((job) => job.bucket === 'tab1'), [open]);
   const tab2 = useMemo(() => open.filter((job) => job.bucket === 'tab2'), [open]);
+  const local = useMemo(() => open.filter((job) => job.bucket === 'local'), [open]);
   const nopay = useMemo(
     () => open.filter((job) => job.bucket === 'unsalaried' || (job.bucket === 'queue' && isPayOnlyBlocker(job))),
     [open],
   );
-  const active = tab === 'tab0' ? tab0 : tab === 'tab1' ? tab1 : tab === 'tab2' ? tab2 : tab === 'nopay' ? nopay : tracked;
+  const active = tab === 'tab0' ? tab0 : tab === 'tab1' ? tab1 : tab === 'tab2' ? tab2 : tab === 'local' ? local : tab === 'nopay' ? nopay : tracked;
+  const tabs: { key: BoardTab; name: string; range: string }[] = profile?.localArea
+    ? [
+      ...TABS.slice(0, 3),
+      {
+        key: 'local',
+        name: `Near ${profile.localArea.label.split(',')[0]}`,
+        range: `on-site & hybrid within ${profile.localArea.radiusMiles} mi · any pay`,
+      },
+      ...TABS.slice(3),
+    ]
+    : TABS;
 
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [ownCareersOnly, setOwnCareersOnly] = useState(false);
@@ -107,13 +120,13 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
       .filter((job) => {
         if (category !== 'all' && job.category !== category) return false;
         if (needle) {
-          const hay = `${job.title} ${job.company} ${job.industry ?? ''} ${job.descriptionExcerpt}`.toLowerCase();
+          const hay = `${job.title} ${job.company} ${job.industry ?? ''} ${job.descriptionExcerpt} ${tab === 'local' ? job.remoteStatus : ''}`.toLowerCase();
           if (!hay.includes(needle)) return false;
         }
         return true;
       })
       .sort(compareJobsByPostedDate);
-  }, [category, listed, q]);
+  }, [category, listed, q, tab]);
 
   /**
    * The board must never render as an empty page. When nothing has cleared every rule
@@ -122,17 +135,17 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
    * a blank panel.
    */
   const fallback = useMemo(
-    () => (tab === 'tracked' ? [] : open
+    () => (tab === 'tracked' || tab === 'local' ? [] : open
       .filter((job) => job.bucket === 'queue')
       .filter((job) => !isLocationBlocked(job))
       .filter((job) => !ownCareersOnly || job.employerAts === 'manual' || job.employerAts === 'browser')
       .sort(compareJobsByPostedDate)),
     [open, ownCareersOnly, tab],
   );
-  const current = TABS.find((item) => item.key === tab)!;
+  const current = tabs.find((item) => item.key === tab) ?? TABS[1];
 
   const tabCount = (key: BoardTab): number =>
-    key === 'tab0' ? tab0.length : key === 'tab1' ? tab1.length : key === 'tab2' ? tab2.length : key === 'nopay' ? nopay.length : tracked.length;
+    key === 'tab0' ? tab0.length : key === 'tab1' ? tab1.length : key === 'tab2' ? tab2.length : key === 'local' ? local.length : key === 'nopay' ? nopay.length : tracked.length;
 
   return (
     <div className="simple-shell">
@@ -143,6 +156,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
           </h1>
           <p className="simple-sub">
             {tab0.length + tab1.length + tab2.length} salary-verified roles · {nopay.length} more where pay is not published
+            {profile?.localArea ? ` · ${local.length} nearby on-site/hybrid` : ''}
             {lastRefresh ? ` · updated ${lastRefresh}` : ''}
           </p>
         </div>
@@ -159,7 +173,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
       {refreshing ? <div className="simple-progress">{progress || 'Searching employer boards…'}</div> : null}
 
       <div className="tabs" role="tablist">
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.key}
             role="tab"
@@ -206,6 +220,8 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
           ? 'Roles whose published starting salary is between $110,000 and $149,999.'
           : tab === 'tab2'
             ? 'Roles whose published starting salary is $150,000 or more — no upper cap.'
+            : tab === 'local' && profile?.localArea
+              ? `On-site and hybrid project/program roles within ${profile.localArea.radiusMiles} mi of ${profile.localArea.label}; any pay, including postings without published salary. Remote roles stay in the remote tabs.`
             : tab === 'nopay'
               ? 'Fully remote, California-eligible project and program roles where the employer published no base salary. The pay is unknown, not estimated — open the posting to check before applying.'
               : 'Roles you checked as Viewed or Applied. They stay here after every sweep, even once the posting closes. Uncheck a box to send a role back to its tab.'}
@@ -249,6 +265,10 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
         <div className="simple-empty">
           <p>No roles checked yet.</p>
           <p className="muted">Tick “Viewed” or “Applied” on any role and it moves here.</p>
+        </div>
+      ) : shown.length === 0 && tab === 'local' ? (
+        <div className="simple-empty">
+          <p>No nearby on-site or hybrid roles match the current filters.</p>
         </div>
       ) : shown.length === 0 && fallback.length === 0 ? (
         <div className="simple-empty">
@@ -294,6 +314,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
                     {isNewlyFound(job.firstSeenAt) ? <span className="pill new">New</span> : null}
                     <span className={`pill cat-${job.category.toLowerCase()}`}>{categoryLabel(job.category)}</span>
                     <span className={`pill ${ca.cls}`} title={ca.title}>{ca.label}</span>
+                    {tab === 'local' ? <span className="pill">{job.remoteStatus}</span> : null}
                     {job.urgency === 'High' ? <span className="pill urgent">Urgent</span> : null}
                     {job.blackOwned === 'Verified Black-owned' ? <span className="pill bo">Black-owned</span> : null}
                   </div>
