@@ -185,6 +185,7 @@ export async function seedEmployers(): Promise<number> {
           AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
          JOIN employers AS board
            ON board.ats = seed.ats AND board.slug = seed.slug
+          AND board.id <> manual.id
      )
      UPDATE jobs AS job
         SET employer_id = manual_matches.board_id
@@ -204,6 +205,7 @@ export async function seedEmployers(): Promise<number> {
           AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
          JOIN employers AS board
            ON board.ats = seed.ats AND board.slug = seed.slug
+          AND board.id <> manual.id
         WHERE manual.ats = 'manual'
      )
      DELETE FROM employers AS manual
