@@ -1265,6 +1265,9 @@ async function executeRun(
               bucket IN ('tab0','tab1','tab2','unsalaried','queue')
               AND ca_eligibility = 'unknown'
               AND COALESCE(location_rules_version, 0) < $2
+            )
+            AND NOT (
+              bucket = 'queue' AND posted_confidence = 'inferred' AND source LIKE 'adp-myjobs:%'
             )`,
         [employer.id, LOCATION_RULES_VERSION],
       );
