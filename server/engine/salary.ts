@@ -298,10 +298,13 @@ export interface SalaryClassification {
 
 /**
  * Salary banding uses the PUBLISHED MINIMUM only:
- *   min 90,000–109,999 -> Tab 0 | min 110,000–130,000 -> Tab 1 | min 150,000+ -> Tab 2 (no ceiling)
- *   min 130,001–149,999 -> neither tab (verification queue)
+ *   RULES.tab0Min..RULES.tab0Max -> Tab 0
+ *   RULES.tab1Min..RULES.tab1Max -> Tab 1
+ *   RULES.tab2Min+ -> Tab 2 (no ceiling)
+ * If configured bands leave a gap, its minimums go to the verification queue.
  */
 export function classifySalary(min: number | null, max: number | null, interval: SalaryInterval | null, hourlyRate: number | null = null): SalaryClassification {
+  const gapLabel = `$${(RULES.tab1Max + 1).toLocaleString('en-US')}\u2013$${(RULES.tab2Min - 1).toLocaleString('en-US')}`;
   if (min === null) {
     return {
       bucket: 'none',
@@ -319,7 +322,7 @@ export function classifySalary(min: number | null, max: number | null, interval:
     if (min >= RULES.tab1Min && min <= RULES.tab1Max) return { bucket: 'tab1', reason: basis };
     if (min >= RULES.tab0Min && min <= RULES.tab0Max) return { bucket: 'tab0', reason: basis };
     if (min > RULES.tab1Max && min < RULES.tab2Min) {
-      return { bucket: 'none', reason: `${basis} The annualised equivalent sits in the $130,001\u2013$149,999 gap.` };
+      return { bucket: 'none', reason: `${basis} The annualised equivalent sits in the ${gapLabel} gap.` };
     }
     return { bucket: 'none', reason: `${basis} The annualised equivalent is below the $90K floor.` };
   }
@@ -327,12 +330,12 @@ export function classifySalary(min: number | null, max: number | null, interval:
     return { bucket: 'tab2', reason: `Published minimum of $${min.toLocaleString('en-US')} meets the $150K+ band.` };
   }
   if (min >= RULES.tab1Min && min <= RULES.tab1Max) {
-    return { bucket: 'tab1', reason: `Published minimum of $${min.toLocaleString('en-US')} falls inside $110K\u2013$130K.` };
+    return { bucket: 'tab1', reason: `Published minimum of $${min.toLocaleString('en-US')} falls inside ${RULES.tab1Label}.` };
   }
   if (min > RULES.tab1Max && min < RULES.tab2Min) {
     return {
       bucket: 'none',
-      reason: `Published minimum of $${min.toLocaleString('en-US')} sits in the $130,001\u2013$149,999 gap between the two bands.`,
+      reason: `Published minimum of $${min.toLocaleString('en-US')} sits in the ${gapLabel} gap between the two bands.`,
     };
   }
   if (min >= RULES.tab0Min && min <= RULES.tab0Max) {

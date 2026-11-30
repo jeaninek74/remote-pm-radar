@@ -11,7 +11,7 @@ type Category = 'all' | 'Nontechnical' | 'Technical' | 'Hybrid';
 
 const TABS: { key: BoardTab; name: string; range: string }[] = [
   { key: 'tab0', name: 'Tab 1', range: '$90K–$110K' },
-  { key: 'tab1', name: 'Tab 2', range: '$110K–$130K' },
+  { key: 'tab1', name: 'Tab 2', range: '$110K–$150K' },
   { key: 'tab2', name: 'Tab 3', range: '$150K+' },
   { key: 'nopay', name: 'Pay not published', range: 'remote, CA-eligible, no salary stated' },
   { key: 'tracked', name: 'Viewed / Applied', range: 'roles you checked off' },
@@ -203,7 +203,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
           : tab === 'tab0'
           ? 'Roles whose published starting salary is between $90,000 and $110,000.'
           : tab === 'tab1'
-          ? 'Roles whose published starting salary is between $110,000 and $130,000.'
+          ? 'Roles whose published starting salary is between $110,000 and $149,999.'
           : tab === 'tab2'
             ? 'Roles whose published starting salary is $150,000 or more — no upper cap.'
             : tab === 'nopay'

@@ -45,7 +45,7 @@ const EXTRA_HEADERS = [
 function bucketLabel(bucket: string): string {
   switch (bucket) {
     case 'tab0': return 'Active — $90K–$110K';
-    case 'tab1': return 'Active — $110K–$130K';
+    case 'tab1': return 'Active — $110K–$150K';
     case 'tab2': return 'Active — $150K+';
     case 'queue': return 'Needs verification';
     case 'archived': return 'Archived';
