@@ -727,15 +727,21 @@ export async function ingestBoardResult(
       continue;
     }
     if (!(raw.descriptionText ?? '').trim()) {
-      const stored = await one<{ id: number; bucket: string; bucket_reason: string | null }>(
-        `SELECT id, bucket, bucket_reason FROM jobs WHERE job_key = $1 LIMIT 1`,
+      const stored = await one<{
+        id: number;
+        bucket: string;
+        bucket_reason: string | null;
+        location_rules_version: number | null;
+      }>(
+        `SELECT id, bucket, bucket_reason, location_rules_version FROM jobs WHERE job_key = $1 LIMIT 1`,
         [rawJobKey(raw)],
       );
-      const localAreaRecheck = stored?.bucket === 'excluded' && (
-        stored.bucket_reason?.startsWith('No longer qualifies: Work arrangement is hybrid, on-site')
-        || stored.bucket_reason?.startsWith('No longer qualifies: Title says')
-        || stored.bucket_reason?.startsWith('No longer qualifies: Title says on-site')
-      );
+      const localAreaRecheck = stored?.bucket === 'excluded'
+        && (stored.location_rules_version ?? 0) < LOCATION_RULES_VERSION
+        && (
+          stored.bucket_reason?.startsWith('No longer qualifies: Work arrangement is hybrid, on-site')
+          || stored.bucket_reason?.startsWith('No longer qualifies: Title says')
+        );
       if (stored && !localAreaRecheck) {
         await markUnchanged(raw);
         continue;
@@ -747,11 +753,15 @@ export async function ingestBoardResult(
         `UPDATE jobs
             SET bucket = 'excluded',
                 bucket_reason = $2,
+                location_rules_version = $3,
                 updated_at = now(),
                 last_seen_at = now()
           WHERE job_key = $1
-            AND bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')`,
-        [rawJobKey(raw), `No longer qualifies: ${evaluation.reason}`],
+            AND (
+              bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
+              OR (bucket = 'excluded' AND COALESCE(location_rules_version, 0) < $3)
+            )`,
+        [rawJobKey(raw), `No longer qualifies: ${evaluation.reason}`, LOCATION_RULES_VERSION],
       );
       counts.skipped += 1;
       continue;
@@ -1336,10 +1346,11 @@ async function executeRun(
               bucket = 'queue' AND COALESCE(bucket_reason, '') LIKE '%$130,001%'
             )
             AND NOT (
-              bucket = 'excluded' AND (
+              bucket = 'excluded'
+              AND COALESCE(location_rules_version, 0) < $2
+              AND (
                 COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Work arrangement is hybrid, on-site%'
                 OR COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Title says%'
-                OR COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Title says on-site%'
               )
             )`,
         [employer.id, LOCATION_RULES_VERSION],

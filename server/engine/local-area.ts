@@ -20,6 +20,14 @@ const uniquePlaces = CA_PLACES
   .filter(([name]) => placeCounts.get(name.toLocaleLowerCase('en-US')) === 1)
   .sort(([left], [right]) => right.length - left.length);
 
+const placeMatchers = uniquePlaces.map((place) => ({
+  place,
+  pattern: new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(place[0])}(?![\\p{L}\\p{N}])`,
+    'giu',
+  ),
+}));
+
 const zipCentroids = new Map(CA_ZIPS.map(([zip, lat, lon]) => [zip, { lat, lon }]));
 
 function escapeRegExp(value: string): string {
@@ -38,11 +46,7 @@ function placeMatches(location: string): PlaceEntry[] {
   const usedRanges: [number, number][] = [];
   const matches: PlaceEntry[] = [];
 
-  for (const place of uniquePlaces) {
-    const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}])${escapeRegExp(place[0])}(?![\\p{L}\\p{N}])`,
-      'giu',
-    );
+  for (const { place, pattern } of placeMatchers) {
     for (const match of location.matchAll(pattern)) {
       const start = match.index ?? 0;
       const end = start + match[0].length;
@@ -80,13 +84,18 @@ export function matchLocalArea(
   let closest: Match | null = null;
 
   for (const rawLocation of locations) {
+    if (!/\p{L}/u.test(rawLocation) && !/\b\d{5}\b/.test(rawLocation)) continue;
     const location = stripCountyNames(rawLocation);
     const zips = [...location.matchAll(/\b\d{5}\b/g)]
       .map((match) => match[0])
       .filter((zip) => zipCentroids.has(zip));
 
     if (zips.length) {
-      const placeLabel = placeMatches(location)[0]?.[0];
+      const nearbyZip = zips.some((zip) => {
+        const centroid = zipCentroids.get(zip)!;
+        return distanceMiles(area.lat, area.lon, centroid.lat, centroid.lon) <= area.radiusMiles;
+      });
+      const placeLabel = nearbyZip ? placeMatches(location)[0]?.[0] : undefined;
       for (const zip of zips) {
         const centroid = zipCentroids.get(zip)!;
         closest = consider(closest, placeLabel ?? `ZIP ${zip}`, centroid.lat, centroid.lon);
