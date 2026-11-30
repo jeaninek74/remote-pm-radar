@@ -1,4 +1,6 @@
-export function HowTo({ onClose, windowDays }: { onClose: () => void; windowDays: number }) {
+import type { LocalArea } from '../types';
+
+export function HowTo({ onClose, windowDays, localArea }: { onClose: () => void; windowDays: number; localArea?: LocalArea | null }) {
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
       <div className="modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="How to use Remote PM Radar">
@@ -19,7 +21,7 @@ export function HowTo({ onClose, windowDays }: { onClose: () => void; windowDays
             A scheduled refresh also runs every thirty minutes on its own.
           </p>
 
-          <h3>2. Check the two salary tabs</h3>
+          <h3>2. Check the remote salary tabs</h3>
           <p>
             A role only reaches a tab when it is <em>fully remote</em>, <em>California-eligible</em>, posted in the
             <em> last {windowDays} days</em>, has a <em>verified direct employer application link</em>, and publishes a
@@ -33,6 +35,13 @@ export function HowTo({ onClose, windowDays }: { onClose: () => void; windowDays
             before applying. Only postings that explicitly exclude California, or sit outside the United States,
             are dropped.
           </p>
+          {localArea ? (
+            <p>
+              <strong>Near {localArea.label.split(',')[0]}</strong> is a separate tab for on-site and hybrid
+              project/program roles within {localArea.radiusMiles} miles, at any pay level. Remote roles stay in
+              the remote salary and Pay not published tabs.
+            </p>
+          ) : null}
 
           <h3>3. Confirm urgency yourself</h3>
           <p>
@@ -63,7 +72,7 @@ export function HowTo({ onClose, windowDays }: { onClose: () => void; windowDays
 
           <h3>7. Export when you need it offline</h3>
           <p>
-            <strong>Export Excel</strong> produces the full workbook: the two salary tabs, the queue, the archive,
+            <strong>Export Excel</strong> produces the full workbook: the salary tabs, the configured local-area tab, the queue, the archive,
             a summary sheet, the employer database with ownership sourcing, and refresh history. CSV exports the
             current view only.
           </p>

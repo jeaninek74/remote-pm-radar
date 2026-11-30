@@ -47,6 +47,7 @@ function bucketLabel(bucket: string): string {
     case 'tab0': return 'Active — $90K–$110K';
     case 'tab1': return 'Active — $110K–$150K';
     case 'tab2': return 'Active — $150K+';
+    case 'local': return `Active — On-site/hybrid near ${PROFILE.localArea?.label ?? 'the local area'}`;
     case 'queue': return 'Needs verification';
     case 'archived': return 'Archived';
     default: return bucket;
@@ -165,6 +166,7 @@ export async function buildWorkbook(input: {
   const tab0 = input.jobs.filter((j) => j.bucket === 'tab0');
   const tab1 = input.jobs.filter((j) => j.bucket === 'tab1');
   const tab2 = input.jobs.filter((j) => j.bucket === 'tab2');
+  const local = input.jobs.filter((j) => j.bucket === 'local');
   const queue = input.jobs.filter((j) => j.bucket === 'queue');
   const archived = input.jobs.filter((j) => j.bucket === 'archived');
   const tracked = input.jobs.filter((j) => j.appStatus && j.appStatus !== 'Not Applied');
@@ -172,6 +174,13 @@ export async function buildWorkbook(input: {
   addJobSheet(workbook, { title: RULES.tab0Label, jobs: tab0, tabColor: 'FF7C8B3A' });
   addJobSheet(workbook, { title: RULES.tab1Label, jobs: tab1, tabColor: 'FFB4552A' });
   addJobSheet(workbook, { title: RULES.tab2Label, jobs: tab2, tabColor: 'FF0F1720' });
+  if (PROFILE.localArea) {
+    addJobSheet(workbook, {
+      title: `Near ${PROFILE.localArea.label.split(',')[0]}`,
+      jobs: local,
+      tabColor: 'FF477A6A',
+    });
+  }
   addJobSheet(workbook, { title: 'Needs Verification', jobs: queue, tabColor: 'FF9A8C68' });
   addJobSheet(workbook, { title: 'Archived', jobs: archived, tabColor: 'FF6B7280' });
   addJobSheet(workbook, { title: 'Viewed - Applied', jobs: tracked, tabColor: 'FF3F6B4F' });

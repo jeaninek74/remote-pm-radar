@@ -4,6 +4,7 @@ import { caBadge, categoryLabel, dateLabel, dateTimeLabel, money, salaryLabel } 
 
 interface Props {
   job: Job;
+  localAreaLabel?: string;
   onClose: () => void;
   onUpdated: (job: Job) => void;
   saveTracking: (id: number, patch: Record<string, string | null>) => Promise<{ job: Job }>;
@@ -21,7 +22,7 @@ function Fact({ label, value, wide }: { label: string; value: React.ReactNode; w
   );
 }
 
-export function JobDrawer({ job, onClose, onUpdated, saveTracking }: Props) {
+export function JobDrawer({ job, localAreaLabel, onClose, onUpdated, saveTracking }: Props) {
   const [draft, setDraft] = useState({
     appStatus: job.appStatus,
     notes: job.notes ?? '',
@@ -68,7 +69,7 @@ export function JobDrawer({ job, onClose, onUpdated, saveTracking }: Props) {
       <aside className="drawer" onClick={(event) => event.stopPropagation()} aria-label={`${job.title} at ${job.company}`}>
         <div className="drawer-head">
           <div className="eyebrow">
-            <span>{job.bucket === 'tab0' ? '$90K–$110K tab' : job.bucket === 'tab1' ? '$110K–$150K tab' : job.bucket === 'tab2' ? '$150K+ tab' : job.bucket === 'queue' ? 'Needs verification' : 'Archived'}</span>
+            <span>{job.bucket === 'tab0' ? '$90K–$110K tab' : job.bucket === 'tab1' ? '$110K–$150K tab' : job.bucket === 'tab2' ? '$150K+ tab' : job.bucket === 'local' ? `On-site/hybrid near ${localAreaLabel ?? 'the local area'}` : job.bucket === 'queue' ? 'Needs verification' : 'Archived'}</span>
             <span>{job.source}</span>
           </div>
           <h2>{job.title}</h2>
@@ -116,7 +117,7 @@ export function JobDrawer({ job, onClose, onUpdated, saveTracking }: Props) {
             <dl className="fact-grid">
               <Fact label="Original posting date" value={`${dateLabel(job.postedAt)} (${job.postedConfidence})`} />
               <Fact label="Date discovered" value={dateLabel(job.firstSeenAt)} />
-              <Fact label="Fully remote" value={job.remoteStatus} />
+              <Fact label="Work arrangement" value={job.remoteStatus} />
               <Fact label="California eligibility" value={job.caNote} />
               <Fact label="Employment type" value={job.employmentType ?? 'Not stated'} />
               <Fact label="Employer HQ state" value={job.hqState ?? 'Not stated'} />

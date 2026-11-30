@@ -1,5 +1,5 @@
 import { one, q } from './db';
-import { APP_STATUSES, RULES } from './config';
+import { APP_STATUSES, PROFILE, RULES } from './config';
 import type { AppStatus } from './config';
 
 export interface JobRow {
@@ -138,12 +138,15 @@ const LIST_JOB_COLUMNS = JOB_COLUMNS.replace(
   (SELECT e.ats FROM employers e WHERE e.id = jobs.employer_id) AS employer_ats`;
 
 export async function listJobs(): Promise<JobRow[]> {
+  const jobBuckets = PROFILE.localArea
+    ? "'tab0','tab1','tab2','local','unsalaried','queue','archived'"
+    : "'tab0','tab1','tab2','unsalaried','queue','archived'";
   const rows = await q<JobRecord>(
     `SELECT ${LIST_JOB_COLUMNS}
        FROM jobs
-      WHERE (duplicate_of IS NULL AND bucket IN ('tab0','tab1','tab2','unsalaried','queue','archived'))
+      WHERE (duplicate_of IS NULL AND bucket IN (${jobBuckets}))
          OR app_status <> 'Not Applied'
-      ORDER BY (jobs.bucket = 'tab0') DESC, (jobs.bucket = 'tab1') DESC, (jobs.bucket = 'tab2') DESC, (jobs.bucket = 'unsalaried') DESC,
+      ORDER BY (jobs.bucket = 'tab0') DESC, (jobs.bucket = 'tab1') DESC, (jobs.bucket = 'tab2') DESC, (jobs.bucket = 'local') DESC, (jobs.bucket = 'unsalaried') DESC,
                posted_at DESC NULLS LAST, first_seen_at DESC NULLS LAST`,
   );
   return rows.map(mapJob);
@@ -154,6 +157,7 @@ export interface Stats {
   tab0: number;
   tab1: number;
   tab2: number;
+  local: number;
   unsalaried: number;
   newToday: number;
   new24h: number;
@@ -184,7 +188,7 @@ export interface Stats {
 
 export async function getStats(): Promise<Stats> {
   const row = await one<{
-    active: string; tab0: string; tab1: string; tab2: string; new_today: string; new_24h: string;
+    active: string; tab0: string; tab1: string; tab2: string; local: string; new_today: string; new_24h: string;
     nontechnical: string; technical: string; hybrid: string; urgent: string;
     black_owned_jobs: string; black_owned_employers: string; unsalaried: string;
     queue: string; archived: string;
@@ -194,6 +198,7 @@ export async function getStats(): Promise<Stats> {
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket='tab0')::text AS tab0,
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket='tab1')::text AS tab1,
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket='tab2')::text AS tab2,
+       count(*) FILTER (WHERE duplicate_of IS NULL AND bucket='local')::text AS local,
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket IN ('tab0','tab1','tab2') AND first_seen_at >= CURRENT_DATE)::text AS new_today,
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket IN ('tab0','tab1','tab2') AND first_seen_at > now() - INTERVAL '24 hours')::text AS new_24h,
        count(*) FILTER (WHERE duplicate_of IS NULL AND bucket IN ('tab0','tab1','tab2') AND category='Nontechnical')::text AS nontechnical,
@@ -231,6 +236,7 @@ export async function getStats(): Promise<Stats> {
     tab0: Number(row?.tab0 ?? 0),
     tab1: Number(row?.tab1 ?? 0),
     tab2: Number(row?.tab2 ?? 0),
+    local: PROFILE.localArea ? Number(row?.local ?? 0) : 0,
     unsalaried: Number(row?.unsalaried ?? 0),
     newToday: Number(row?.new_today ?? 0),
     new24h: Number(row?.new_24h ?? 0),

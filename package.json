@@ -14,6 +14,7 @@
     "dev": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/selftest.ts",
+    "check:local-area": "tsx scripts/check-local-area.ts",
     "check:location": "tsx scripts/check-location.ts",
     "check:dedupe": "tsx scripts/check-dedupe.ts",
     "check:evaluate": "tsx scripts/check-evaluate.ts",

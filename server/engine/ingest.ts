@@ -1,6 +1,6 @@
 import { getHeapStatistics } from 'node:v8';
 import { acquireRefreshLock, migrate, one, q, type RefreshLock } from '../db';
-import { REFRESH, RULES } from '../config';
+import { PROFILE, REFRESH, RULES } from '../config';
 import { WATCHLIST, employersForRoleFamily } from '../data/employers.seed';
 import { OWNERSHIP_RECORDS } from '../data/ownership';
 import { BLACK_OWNED_DIRECTORY } from '../data/black-owned-directory';
@@ -8,6 +8,7 @@ import { MANUAL_EMPLOYERS } from '../data/manual-employers';
 import { TRACKED_STATE_EMPLOYERS } from '../data/state-employers';
 import { fetchBoard, parseWorkdayUrl } from './sources';
 import { evaluateLocation, LOCATION_RULES_VERSION } from './location';
+import { matchLocalArea } from './local-area';
 import { classifyCategory } from './category';
 import { classifySalary } from './salary';
 import { scoreJob } from './match';
@@ -114,7 +115,9 @@ export async function seedEmployers(): Promise<number> {
     seededEmployers.map((seed) => seed.industry),
     seededEmployers.map((seed) => seed.size),
     seededEmployers.map((seed) => seed.hq),
-    seededEmployers.map((seed) => seed.careersUrl ?? careersUrlFor(seed.ats, seed.slug)),
+    seededEmployers.map((seed) =>
+      seed.careersUrl ?? (seed.ats === 'manual' ? null : careersUrlFor(seed.ats, seed.slug)),
+    ),
   ];
   await q(
     `WITH ${seedRowsCte},
@@ -182,6 +185,7 @@ export async function seedEmployers(): Promise<number> {
           AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
          JOIN employers AS board
            ON board.ats = seed.ats AND board.slug = seed.slug
+          AND board.id <> manual.id
      )
      UPDATE jobs AS job
         SET employer_id = manual_matches.board_id
@@ -201,6 +205,7 @@ export async function seedEmployers(): Promise<number> {
           AND ${normalizedEmployerNameSql('manual.name')} = ${normalizedEmployerNameSql('seed.name')}
          JOIN employers AS board
            ON board.ats = seed.ats AND board.slug = seed.slug
+          AND board.id <> manual.id
         WHERE manual.ats = 'manual'
      )
      DELETE FROM employers AS manual
@@ -345,9 +350,47 @@ function standardiseOwnership(status: string): string {
  */
 /** A verb of ownership within a clause of the noun: "lead cross-functional projects", "manage the program budget". */
 const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
+const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/gi;
+const NEGATED_REMOTE_STATEMENT = /\b(?:not|isn't|is\s+not|non|never|no\s+longer)\b(?:\W+\w+){0,3}\W*$/i;
+const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i;
+
+function hasUnnegatedExplicitRemoteStatement(text: string): boolean {
+  for (const match of text.matchAll(EXPLICIT_REMOTE_STATEMENT)) {
+    const index = match.index ?? 0;
+    const textBeforeMatch = text.slice(0, index);
+    const clauseStart = Math.max(
+      textBeforeMatch.lastIndexOf('.'),
+      textBeforeMatch.lastIndexOf('!'),
+      textBeforeMatch.lastIndexOf('?'),
+      textBeforeMatch.lastIndexOf(';'),
+      textBeforeMatch.lastIndexOf('\n'),
+    );
+    const precedingText = textBeforeMatch.slice(clauseStart + 1);
+    if (!NEGATED_REMOTE_STATEMENT.test(precedingText)) return true;
+  }
+  return false;
+}
 
 function rawJobKey(raw: RawJob): string {
   return `${raw.source}:${raw.externalId}`.slice(0, 190);
+}
+
+function localWorkArrangement(raw: RawJob, inferred: 'remote' | 'hybrid' | 'onsite' | 'unknown'): 'hybrid' | 'onsite' | 'unknown' {
+  const workplace = String(raw.workplaceType ?? '').replace(/_/g, ' ');
+  const title = raw.title;
+  const locations = raw.locations.join(' ');
+  const description = raw.descriptionText ?? '';
+  const text = `${workplace} ${title} ${locations} ${description}`;
+  const hybrid = /\bhybrid\b/i.test(text);
+  const onsite = /\b(?:on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i.test(text);
+
+  if (/\bhybrid\b/i.test(workplace)) return 'hybrid';
+  if (/\b(?:on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i.test(workplace)) return 'onsite';
+  if (/\bhybrid\b/i.test(title)) return 'hybrid';
+  if (/\b(?:on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i.test(title)) return 'onsite';
+  if (inferred === 'hybrid' && hybrid && !onsite) return 'hybrid';
+  if (onsite) return 'onsite';
+  return 'unknown';
 }
 
 export function evaluateRawDetailed(
@@ -357,10 +400,6 @@ export function evaluateRawDetailed(
   const description = (raw.descriptionText ?? '').replace(/\s+/g, ' ').trim();
   const postedAt = raw.postedAt ?? null;
   const age = daysBetween(postedAt);
-
-  if (age !== null && age > RULES.archiveDays) {
-    return { job: null, reason: `Posting is older than the ${RULES.archiveDays}-day archive window.` };
-  }
 
   // A watched title at a Black-owned employer (master prompt §9) qualifies only when the posting
   // actually describes project or program responsibilities; the title alone is not evidence.
@@ -391,20 +430,29 @@ export function evaluateRawDetailed(
   if (loc.ca === 'not_us') {
     return { job: null, reason: loc.note || 'All listed locations are outside the United States.' };
   }
+  const arrangementText = `${raw.workplaceType ?? ''} ${raw.title} ${raw.locations.join(' ')} ${description}`;
+  const explicitRemote = hasUnnegatedExplicitRemoteStatement(description)
+    && !LOCAL_ARRANGEMENT_WORDING.test(arrangementText);
+  const localMatch = loc.remote !== 'remote' && !explicitRemote ? matchLocalArea(raw.locations) : null;
+  if (!localMatch && age !== null && age > RULES.archiveDays) {
+    return { job: null, reason: `Posting is older than the ${RULES.archiveDays}-day archive window.` };
+  }
   // Jeanine, 7 Nov 2026: "there should be no hybrid / on-site at all" — those postings, and roles
   // that demand routine travel, are dropped at ingestion rather than queued (RULES.md §4.1).
-  if (loc.remote === 'hybrid' || loc.remote === 'onsite' || loc.travelHeavy) {
+  if (!localMatch && (loc.remote === 'hybrid' || loc.remote === 'onsite' || loc.travelHeavy)) {
     return { job: null, reason: 'Work arrangement is hybrid, on-site or travel-heavy.' };
   }
   // Jeanine's no-hybrid rule also applies when office or hybrid wording appears only in the title.
-  if (/\b(hybrid|in[- ]office|in[- ]person)\b/i.test(raw.title)) {
+  if (!localMatch && /\b(hybrid|in[- ]office|in[- ]person)\b/i.test(raw.title)) {
     return { job: null, reason: 'Title says hybrid, in-office or in-person.' };
   }
-  if (/\bon[- ]?site\b/i.test(raw.title) && loc.remote !== 'remote') {
+  if (!localMatch && /\bon[- ]?site\b/i.test(raw.title) && loc.remote !== 'remote') {
     return { job: null, reason: 'Title says on-site but the work arrangement is not remote.' };
   }
   if (loc.remote !== 'remote') {
-    forced = { bucket: 'queue', reason: `Work arrangement not confirmed remote — ${loc.note || loc.remoteLabel}.` };
+    if (!localMatch) {
+      forced = { bucket: 'queue', reason: `Work arrangement not confirmed remote — ${loc.note || loc.remoteLabel}.` };
+    }
   } else if (loc.ca === 'state_restricted') {
     forced = { bucket: 'queue', reason: `Residency restricted to ${(loc.states ?? []).join(', ') || 'another state'}; California applicants cannot be considered.` };
   }
@@ -423,8 +471,44 @@ export function evaluateRawDetailed(
 
   let bucket: EvaluatedJob['bucket'] = 'queue';
   let reason = '';
+  let remoteStatus = loc.remoteLabel || 'Remote';
+  let caEligibility = loc.ca;
+  let caNote = loc.note;
 
-  if (forced) {
+  if (localMatch) {
+    const areaLabel = PROFILE.localArea?.label ?? 'the local area';
+    const arrangementKind = localWorkArrangement(raw, loc.remote);
+    const arrangement = arrangementKind === 'onsite'
+      ? 'On-site'
+      : arrangementKind === 'hybrid'
+        ? 'Hybrid'
+        : 'Work arrangement not stated';
+    const locationDescription = `${localMatch.miles} mi of ${areaLabel} (${localMatch.place})`;
+    remoteStatus = arrangementKind === 'onsite'
+      ? `On-site · ${localMatch.place}, CA (${localMatch.miles} mi)`
+      : arrangementKind === 'hybrid'
+        ? `Hybrid · ${localMatch.place}, CA (${localMatch.miles} mi)`
+        : `On-site or hybrid (not stated) · ${localMatch.place}, CA (${localMatch.miles} mi)`;
+    caEligibility = 'confirmed';
+    caNote = `Within ${locationDescription}.`;
+
+    if (!postedAt) {
+      reason = `Original posting date is not published \u2014 the ${RULES.windowDays}-day rule cannot be verified.`;
+    } else if (age !== null && age > RULES.windowDays - 1) {
+      bucket = 'archived';
+      reason = `Posted ${age} days ago \u2014 outside the ${RULES.windowDays}-day window.`;
+    } else if (raw.postedConfidence !== 'confirmed') {
+      reason = 'Board publishes only a last-updated date, so the original posting date is unverified.';
+    } else if (raw.linkType !== 'employer') {
+      reason = 'Direct employer application link not located yet \u2014 only a job-board listing is available.';
+    } else {
+      bucket = 'local';
+      reason = arrangementKind === 'unknown'
+        ? `${arrangement}; listed within ${locationDescription}.`
+        : `${arrangement} within ${locationDescription}.`;
+    }
+    reason = `Nearby on-site/hybrid — ${reason}`;
+  } else if (forced) {
     bucket = forced.bucket;
     reason = forced.reason;
   } else if (!postedAt) {
@@ -465,9 +549,9 @@ export function evaluateRawDetailed(
       industry: raw.industry ?? employer?.industry ?? null,
       companySize: raw.companySize ?? employer?.company_size ?? null,
       hqState: raw.hqState ?? employer?.hq_state ?? null,
-      remoteStatus: loc.remoteLabel || 'Remote',
-      caEligibility: loc.ca,
-      caNote: loc.note,
+      remoteStatus,
+      caEligibility,
+      caNote,
       employmentType: raw.employmentType ?? null,
       salaryMin: salary?.min ?? null,
       salaryMax: salary?.max ?? null,
@@ -493,7 +577,7 @@ export function evaluateRawDetailed(
       bucketReason: reason,
       descriptionExcerpt: truncate(description, 900),
       source: raw.source,
-      remoteLabel: loc.remoteLabel,
+      remoteLabel: remoteStatus,
     },
     reason: null,
   };
@@ -580,13 +664,13 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
     ],
   );
   const inserted = rows[0];
-  if (inserted.inserted && ['tab0', 'tab1', 'tab2', 'unsalaried', 'queue'].includes(inserted.bucket)) {
+  if (inserted.inserted && ['tab0', 'tab1', 'tab2', 'local', 'unsalaried', 'queue'].includes(inserted.bucket)) {
     const existingRows = await q<DedupeRow>(
-      `SELECT id, company, title, job_key, requisition_id, posted_at::text
+      `SELECT id, company, title, job_key, requisition_id, posted_at::text, bucket, bucket_reason
          FROM jobs
         WHERE id <> $1
           AND duplicate_of IS NULL
-          AND bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+          AND bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
           AND (lower(company) = lower($2) OR requisition_id = $3)`,
       [inserted.id, ev.company, ev.requisitionId],
     );
@@ -597,6 +681,8 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
       title: ev.title,
       requisition_id: ev.requisitionId,
       posted_at: ev.postedAt,
+      bucket: ev.bucket,
+      bucket_reason: ev.bucketReason,
     }));
     const match = existingRows.find((row) => dedupeKeys(row).some((key) => keys.has(key)));
     if (match) {
@@ -669,11 +755,22 @@ export async function ingestBoardResult(
       continue;
     }
     if (!(raw.descriptionText ?? '').trim()) {
-      const stored = await one<{ id: number }>(
-        `SELECT id FROM jobs WHERE job_key = $1 LIMIT 1`,
+      const stored = await one<{
+        id: number;
+        bucket: string;
+        bucket_reason: string | null;
+        location_rules_version: number | null;
+      }>(
+        `SELECT id, bucket, bucket_reason, location_rules_version FROM jobs WHERE job_key = $1 LIMIT 1`,
         [rawJobKey(raw)],
       );
-      if (stored) {
+      const localAreaRecheck = stored?.bucket === 'excluded'
+        && (stored.location_rules_version ?? 0) < LOCATION_RULES_VERSION
+        && (
+          stored.bucket_reason?.startsWith('No longer qualifies: Work arrangement is hybrid, on-site')
+          || stored.bucket_reason?.startsWith('No longer qualifies: Title says')
+        );
+      if (stored && !localAreaRecheck) {
         await markUnchanged(raw);
         continue;
       }
@@ -684,11 +781,15 @@ export async function ingestBoardResult(
         `UPDATE jobs
             SET bucket = 'excluded',
                 bucket_reason = $2,
+                location_rules_version = $3,
                 updated_at = now(),
                 last_seen_at = now()
           WHERE job_key = $1
-            AND bucket IN ('tab0','tab1','tab2','unsalaried','queue')`,
-        [rawJobKey(raw), `No longer qualifies: ${evaluation.reason}`],
+            AND (
+              bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
+              OR (bucket = 'excluded' AND COALESCE(location_rules_version, 0) < $3)
+            )`,
+        [rawJobKey(raw), `No longer qualifies: ${evaluation.reason}`, LOCATION_RULES_VERSION],
       );
       counts.skipped += 1;
       continue;
@@ -708,7 +809,7 @@ export async function ingestBoardResult(
       // verification stage is bounded by time only.
       if (
         outcome.duplicate_of === null
-        && (outcome.bucket === 'tab0' || outcome.bucket === 'tab1' || outcome.bucket === 'tab2' || outcome.bucket === 'unsalaried')
+        && (outcome.bucket === 'tab0' || outcome.bucket === 'tab1' || outcome.bucket === 'tab2' || outcome.bucket === 'local' || outcome.bucket === 'unsalaried')
       ) {
         linkCandidates.push(outcome.id);
       }
@@ -720,12 +821,13 @@ export async function ingestBoardResult(
 
   if (shouldCloseMissing(result, closeMissing) && (seenKeys.size || matched === 0)) {
     const missingBucketList = employer.ats === 'browser'
-      ? "'tab0','tab1','tab2'"
-      : "'tab0','tab1','tab2','unsalaried','queue'";
+      ? "'tab0','tab1','tab2','local'"
+      : "'tab0','tab1','tab2','local','unsalaried','queue'";
     const closed = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket='archived',
-              bucket_reason='No longer listed on the employer''s job board (closed or filled).',
+              bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'No longer listed on the employer''s job board (closed or filled).',
               updated_at=now()
         WHERE employer_id = $1
           AND bucket IN (${missingBucketList})
@@ -741,11 +843,12 @@ export async function ingestBoardResult(
     const closed = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket='archived',
-              bucket_reason='No longer listed on the employer''s job board (closed or filled).',
+              bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'No longer listed on the employer''s job board (closed or filled).',
               updated_at=now()
         WHERE employer_id = $1
           AND job_key = ANY($2)
-          AND bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+          AND bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
         RETURNING id`,
       [employer.id, result.closedKeys],
     );
@@ -1204,13 +1307,14 @@ async function executeRun(
     const retiredBoardRows = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket = 'archived',
-              bucket_reason = 'Employer''s job board no longer exists.',
+              bucket_reason = (CASE WHEN jobs.bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'Employer''s job board no longer exists.',
               updated_at = now()
          FROM employers
         WHERE jobs.employer_id = employers.id
           AND employers.active = FALSE
           AND employers.last_error ILIKE '%404%'
-          AND jobs.bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+          AND jobs.bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
         RETURNING jobs.id`,
     );
     counters.archived += retiredBoardRows.length;
@@ -1262,7 +1366,7 @@ async function executeRun(
            FROM jobs
           WHERE employer_id = $1
             AND NOT (
-              bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+              bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
               AND ca_eligibility = 'unknown'
               AND COALESCE(location_rules_version, 0) < $2
             )
@@ -1271,6 +1375,14 @@ async function executeRun(
             )
             AND NOT (
               bucket = 'queue' AND COALESCE(bucket_reason, '') LIKE '%$130,001%'
+            )
+            AND NOT (
+              bucket = 'excluded'
+              AND COALESCE(location_rules_version, 0) < $2
+              AND (
+                COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Work arrangement is hybrid, on-site%'
+                OR COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Title says%'
+              )
             )`,
         [employer.id, LOCATION_RULES_VERSION],
       );
@@ -1280,7 +1392,7 @@ async function executeRun(
           `SELECT job_key
              FROM jobs
             WHERE employer_id = $1
-              AND bucket IN ('tab0','tab1','tab2','unsalaried','queue')`,
+              AND bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')`,
           [employer.id],
         )
         : [];
@@ -1426,7 +1538,7 @@ async function executeRun(
     const unverified = await q<{ id: number }>(
       `SELECT id FROM jobs
         WHERE duplicate_of IS NULL
-          AND bucket IN ('tab0','tab1','tab2','unsalaried') AND link_verified_at IS NULL
+          AND bucket IN ('tab0','tab1','tab2','local','unsalaried') AND link_verified_at IS NULL
         ORDER BY first_seen_at DESC`,
     );
     const linkIds = [...new Set([...linkCandidates, ...unverified.map((row) => row.id)])];
@@ -1439,7 +1551,7 @@ async function executeRun(
         [id],
       );
       // A row deduplicated or archived since it was queued is not moved back into a bucket.
-      if (!job || !['tab0', 'tab1', 'tab2', 'unsalaried'].includes(job.bucket)) return;
+      if (!job || !['tab0', 'tab1', 'tab2', 'local', 'unsalaried'].includes(job.bucket)) return;
       const check = await checkLink(job.apply_url);
       counters.linksChecked += 1;
       if (check.ok) {
@@ -1452,7 +1564,8 @@ async function executeRun(
         await q(
           `UPDATE jobs
               SET link_status=$2, bucket='queue',
-                  bucket_reason='Application link did not respond during verification \u2014 re-check before applying.',
+                  bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                    'Application link did not respond during verification \u2014 re-check before applying.',
                   updated_at=now()
             WHERE id=$1`,
           [job.id, check.error ?? `HTTP ${check.status}`],
@@ -1552,12 +1665,12 @@ async function dedupeJobs(): Promise<number> {
   const rows = await q<DedupeRow>(
     // Winner order: a role the user is tracking, then an employer link, then the most useful
     // bucket (a salary tab beats Pay not published beats the queue), then the oldest posting.
-    `SELECT id, job_key, company, title, requisition_id, posted_at::text, app_status, link_type, bucket
+    `SELECT id, job_key, company, title, requisition_id, posted_at::text, app_status, link_type, bucket, bucket_reason
        FROM jobs
-      WHERE bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+      WHERE bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
       ORDER BY (app_status IS NOT NULL AND app_status <> 'Not Applied') DESC,
                (link_type = 'employer') DESC,
-               CASE bucket WHEN 'tab2' THEN 0 WHEN 'tab1' THEN 1 WHEN 'tab0' THEN 2 WHEN 'unsalaried' THEN 3 ELSE 4 END,
+               CASE bucket WHEN 'tab2' THEN 0 WHEN 'tab1' THEN 1 WHEN 'tab0' THEN 2 WHEN 'local' THEN 3 WHEN 'unsalaried' THEN 4 ELSE 5 END,
                posted_at ASC NULLS LAST, id ASC`,
   );
   const losers = duplicateLosers(rows);
@@ -1606,7 +1719,7 @@ async function flagExplicitUrgency(): Promise<number> {
     `SELECT id, title, description_excerpt
        FROM jobs
       WHERE duplicate_of IS NULL
-        AND bucket IN ('tab0','tab1','tab2','unsalaried','queue')
+        AND bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
         AND urgency IS DISTINCT FROM 'High'`,
   );
   let updated = 0;
@@ -1629,10 +1742,11 @@ async function archiveByAge(): Promise<number> {
   const closed = await q<{ id: number }>(
     `UPDATE jobs
         SET bucket='archived',
-            bucket_reason='Exceeded the ' || $1 || '-day posting window (posted ' ||
+            bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+              'Exceeded the ' || $1 || '-day posting window (posted ' ||
               to_char(posted_at,'Mon DD') || ').',
             updated_at=now()
-      WHERE bucket IN ('tab0','tab1','tab2')
+      WHERE bucket IN ('tab0','tab1','tab2','local')
         AND posted_at IS NOT NULL
         AND posted_at < (CURRENT_DATE - ($1::int - 1))
       RETURNING id`,

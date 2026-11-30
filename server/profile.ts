@@ -21,6 +21,13 @@ export interface SalaryBand {
   label: string;
 }
 
+export interface LocalArea {
+  label: string;
+  lat: number;
+  lon: number;
+  radiusMiles: number;
+}
+
 export interface SearchProfile {
   boardName: string;
   owner: string;
@@ -50,6 +57,7 @@ export interface SearchProfile {
   eligibleStates: string[];
   /** Set false when the candidate will relocate: state restrictions stop being disqualifying. */
   requireEligibleState: boolean;
+  localArea?: LocalArea | null;
 }
 
 const BASE_FAMILY = getRoleFamily(DEFAULT_ROLE_FAMILY_ID);
@@ -70,6 +78,7 @@ export const DEFAULT_PROFILE: SearchProfile = {
   },
   eligibleStates: ['CA'],
   requireEligibleState: true,
+  localArea: { label: 'Lake Elsinore, CA', lat: 33.685956, lon: -117.335404, radiusMiles: 30 },
 };
 
 /**
@@ -99,6 +108,7 @@ function merge(base: SearchProfile, override: Partial<SearchProfile>): SearchPro
       tab2: { ...base.bands.tab2, ...(override.bands?.tab2 ?? {}) },
     },
     eligibleStates: override.eligibleStates?.length ? override.eligibleStates : base.eligibleStates,
+    localArea: override.localArea ?? null,
   };
   // Clear inherited labels when the family changed, so the new family's wording is used.
   if (override.roleFamilyId && override.roleFamilyId !== base.roleFamilyId) {
@@ -152,6 +162,7 @@ export function describeProfile(profile: SearchProfile = PROFILE) {
     bands: profile.bands,
     eligibleStates: profile.eligibleStates,
     requireEligibleState: profile.requireEligibleState,
+    localArea: profile.localArea ?? null,
     lanes: family.lanes.map((lane) => ({ id: lane.id, label: lane.label })),
     source: process.env.PROFILE_FILE ?? 'profiles/default.json',
   };

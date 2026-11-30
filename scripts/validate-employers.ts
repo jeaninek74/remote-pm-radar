@@ -129,7 +129,11 @@ const EXTRAS: [string, string, string, string][] = [
 
 async function main(): Promise<void> {
   const rows: { name: string; industry: string | null; size: string | null; hq: string | null; preferred: Ats; slug: string }[] = [
-    ...SEED_EMPLOYERS.map((e) => ({ name: e.name, industry: e.industry, size: e.size, hq: e.hq, preferred: e.ats, slug: e.slug })),
+    ...SEED_EMPLOYERS.flatMap((e) =>
+      e.ats === 'manual'
+        ? []
+        : [{ name: e.name, industry: e.industry, size: e.size, hq: e.hq, preferred: e.ats, slug: e.slug }],
+    ),
     ...EXTRAS.map(([name, industry, size, hq]) => ({
       name, industry, size, hq, preferred: 'greenhouse' as Ats, slug: slugify(name),
     })),

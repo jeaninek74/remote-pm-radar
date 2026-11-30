@@ -1,8 +1,9 @@
-import type { Stats } from '../types';
+import type { LocalArea, Stats } from '../types';
 import { cronLabel, dateTimeLabel } from '../lib';
 
 interface Props {
   stats: Stats;
+  localArea?: LocalArea | null;
   nextRefresh: string | null;
   cronEnabled: boolean;
   cronExpression?: string | null;
@@ -20,7 +21,7 @@ function Kpi({ label, value, sub, accent, small }: {
   );
 }
 
-export function KpiBand({ stats, nextRefresh, cronEnabled, cronExpression }: Props) {
+export function KpiBand({ stats, localArea, nextRefresh, cronEnabled, cronExpression }: Props) {
   return (
     <section className="kpi-band" aria-label="Radar totals">
       <div className="kpi-grid">
@@ -31,6 +32,7 @@ export function KpiBand({ stats, nextRefresh, cronEnabled, cronExpression }: Pro
         <Kpi label="Technical" value={stats.technical} sub="IT / platform / systems PM" />
         <Kpi label="Business-tech" value={stats.hybrid} sub="cross-functional delivery" />
         <Kpi label="Urgently hiring" value={stats.urgent} sub="confirmed in the posting" />
+        {localArea ? <Kpi label={`Near ${localArea.label.split(',')[0]}`} value={stats.local} sub={`on-site & hybrid · within ${localArea.radiusMiles} mi · any pay`} /> : null}
         <Kpi label="Verified Black-owned" value={stats.blackOwnedEmployers}
           sub={`${stats.blackOwnedJobs} role${stats.blackOwnedJobs === 1 ? '' : 's'} open`} />
         <Kpi label="Employers searched" value={stats.employersSearched} sub={`${stats.employersTracked} tracked in database`} />

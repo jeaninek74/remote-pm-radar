@@ -4,7 +4,7 @@ import { WORKDAY_EMPLOYERS, workdayCareersUrl } from './workday-employers';
 
 export interface SeedEmployer {
   name: string;
-  ats: Ats;
+  ats: Ats | 'manual';
   slug: string;
   industry: string | null;
   size: CompanySize | null;
@@ -953,6 +953,96 @@ const BLACK_OWNED_BOARD_SEEDS: SeedEmployer[] = [
   { name: 'Bithgroup Technologies', ats: 'rippling', slug: 'bithgroup-technologies', industry: null, size: null, hq: null, roleFamilies: familiesForIndustry('IT Consulting'), careersUrl: 'https://bithgroup-technologies.rippling-ats.com/jobs' },
 ];
 
+const LOCAL_AREA_ROLE_FAMILIES = ROLE_FAMILIES.map((family) => family.id);
+
+function localAreaManualSlug(name: string): string {
+  return `local-area-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+}
+
+function localAreaSeed(
+  name: string,
+  industry: string,
+  careersUrl: string,
+  ats: SeedEmployer['ats'] = 'manual',
+  slug = localAreaManualSlug(name),
+): SeedEmployer {
+  return {
+    name,
+    ats,
+    slug,
+    industry,
+    size: null,
+    hq: null,
+    roleFamilies: LOCAL_AREA_ROLE_FAMILIES,
+    careersUrl,
+  };
+}
+
+export const LOCAL_AREA_SEEDS: SeedEmployer[] = [
+  localAreaSeed('County of Riverside', 'Government', 'https://rc-hr.com/countyjobopenings'),
+  localAreaSeed('County of Orange', 'Government', 'https://www.governmentjobs.com/careers/oc', 'neogov', 'www.governmentjobs.com/oc'),
+  localAreaSeed('City of Riverside', 'Government', 'https://www.riversideca.gov/jobs', 'neogov', 'www.governmentjobs.com/cityofriversideca'),
+  localAreaSeed('City of Temecula', 'Government', 'https://www.governmentjobs.com/careers/temeculaca', 'neogov', 'www.governmentjobs.com/temeculaca'),
+  localAreaSeed('City of Murrieta', 'Government', 'https://www.governmentjobs.com/careers/murrieta', 'neogov', 'www.governmentjobs.com/murrieta'),
+  localAreaSeed('City of Menifee', 'Government', 'https://www.cityofmenifee.us/Jobs.aspx', 'neogov', 'www.governmentjobs.com/cityofmenifee'),
+  localAreaSeed('City of Lake Elsinore', 'Government', 'https://www.lake-elsinore.org/219/Human-Resources'),
+  localAreaSeed('City of Wildomar', 'Government', 'https://www.governmentjobs.com/careers/wildomar', 'neogov', 'www.governmentjobs.com/wildomar'),
+  localAreaSeed('City of Perris', 'Government', 'https://www.cityofperris.org/our-city/city-hall/job-openings', 'neogov', 'www.governmentjobs.com/cityofperris'),
+  localAreaSeed('City of Canyon Lake', 'Government', 'https://www.canyonlakeca.gov/jobopportunities', 'neogov', 'www.governmentjobs.com/canyonlakeca'),
+  localAreaSeed('City of Corona', 'Government', 'https://www.governmentjobs.com/careers/coronaca', 'neogov', 'www.governmentjobs.com/coronaca'),
+  localAreaSeed('City of Norco', 'Government', 'https://www.governmentjobs.com/careers/norco', 'neogov', 'www.governmentjobs.com/norco'),
+  localAreaSeed('City of Eastvale', 'Government', 'https://www.governmentjobs.com/careers/eastvaleca', 'neogov', 'www.governmentjobs.com/eastvaleca'),
+  localAreaSeed('City of Jurupa Valley', 'Government', 'https://www.governmentjobs.com/careers/jurupavalley', 'neogov', 'www.governmentjobs.com/jurupavalley'),
+  localAreaSeed('City of Moreno Valley', 'Government', 'https://www.governmentjobs.com/careers/moval', 'neogov', 'www.governmentjobs.com/moval'),
+  localAreaSeed('City of Hemet', 'Government', 'https://www.governmentjobs.com/careers/cityofhemet', 'neogov', 'www.governmentjobs.com/cityofhemet'),
+  localAreaSeed('City of San Jacinto', 'Government', 'https://www.governmentjobs.com/careers/sanjacintoca', 'neogov', 'www.governmentjobs.com/sanjacintoca'),
+  localAreaSeed('City of Irvine', 'Government', 'https://cityofirvine.wd12.myworkdayjobs.com/CityofIrvine', 'workday', 'cityofirvine/CityofIrvine'),
+  localAreaSeed('City of Mission Viejo', 'Government', 'https://www.cityofmissionviejo.org/city-at-a-glance/job-opportunities'),
+  localAreaSeed('City of Lake Forest', 'Government', 'https://www.governmentjobs.com/careers/lakeforest', 'neogov', 'www.governmentjobs.com/lakeforest'),
+  localAreaSeed('City of Rancho Santa Margarita', 'Government', 'https://www.cityofrsm.org/173/Human-Resources'),
+  localAreaSeed('City of Laguna Niguel', 'Government', 'https://cityoflagunaniguel.org/1004/Human-Resources'),
+  localAreaSeed('Riverside County Transportation Commission', 'Government', 'https://www.rctc.org/employment/'),
+  localAreaSeed('Riverside Transit Agency', 'Government', 'https://www.governmentjobs.com/careers/riversidetransit', 'neogov', 'www.governmentjobs.com/riversidetransit'),
+  localAreaSeed('Western Riverside Council of Governments', 'Government', 'https://www.governmentjobs.com/careers/wrcog', 'neogov', 'www.governmentjobs.com/wrcog'),
+  localAreaSeed('Orange County Transportation Authority', 'Government', 'https://www.octa.net/about/careers/work-for-octa/overview'),
+  localAreaSeed('March Joint Powers Authority', 'Government', 'https://marchjpa.com/employmentopportunities/'),
+  localAreaSeed('Eastern Municipal Water District', 'Government', 'https://emwd.wd12.myworkdayjobs.com/EMWD', 'workday', 'emwd/EMWD'),
+  localAreaSeed('Elsinore Valley Municipal Water District', 'Government', 'https://www.evmwd.com/'),
+  localAreaSeed('Western Municipal Water District', 'Government', 'https://www.governmentjobs.com/careers/wmwd', 'neogov', 'www.governmentjobs.com/wmwd'),
+  localAreaSeed('Rancho California Water District', 'Government', 'https://www.ranchowater.com/340/Job-Opportunities', 'neogov', 'www.governmentjobs.com/ranchowater'),
+  localAreaSeed('Irvine Ranch Water District', 'Government', 'https://www.irwd.com/about-us/careers/', 'neogov', 'www.governmentjobs.com/irwd'),
+  localAreaSeed('Moulton Niguel Water District', 'Government', 'https://www.mnwd.com/careers/'),
+  localAreaSeed('University of California, Riverside', 'Education', 'https://jobs.ucr.edu'),
+  localAreaSeed('University of California, Irvine', 'Education', 'https://jobs.uci.edu/careers-home/jobs'),
+  localAreaSeed('Riverside Community College District', 'Education', 'https://jobs.rccd.edu/postings'),
+  localAreaSeed('Mt. San Jacinto College', 'Education', 'https://www.schooljobs.com/careers/msjc', 'neogov', 'www.schooljobs.com/msjc'),
+  localAreaSeed('South Orange County Community College District', 'Education', 'https://www.schooljobs.com/careers/socccd', 'neogov', 'www.schooljobs.com/socccd'),
+  localAreaSeed('California Baptist University', 'Education', 'https://jobs.calbaptist.edu/postings/search'),
+  localAreaSeed('La Sierra University', 'Education', 'https://lasierracareers.silkroad.com/lasierraext/EmploymentListings.html'),
+  localAreaSeed('Concordia University Irvine', 'Education', 'https://www.cui.edu/about/offices/hr/'),
+  localAreaSeed('Riverside County Office of Education', 'Education', 'https://www.edjoin.org/Home/Jobs?catID=0&districtID=556'),
+  localAreaSeed('Kaiser Permanente', 'Healthcare', 'https://www.kaiserpermanentejobs.org/'),
+  localAreaSeed('Universal Health Services', 'Healthcare', 'https://jobs.uhs.com/temecula-valley-hospital'),
+  localAreaSeed('HCA Healthcare (Riverside Community Hospital)', 'Healthcare', 'https://careers.hcahealthcare.com/pages/riverside-community-hospital'),
+  localAreaSeed('Hoag', 'Healthcare', 'https://careers.hoag.org', 'paylocity', '931f23ef-b8a8-44ef-8e92-4548004313bb'),
+  localAreaSeed('MemorialCare', 'Healthcare', 'https://careers.memorialcare.org/'),
+  localAreaSeed('Abbott', 'Healthcare', 'https://abbott.wd5.myworkdayjobs.com/AbbottCareers', 'workday', 'abbott/AbbottCareers'),
+  localAreaSeed('FFF Enterprises', 'Healthcare', 'https://www.fffenterprises.com/company/employment.html'),
+  localAreaSeed('Opto 22', 'Manufacturing', 'https://www.opto22.com/about-us/careers'),
+  localAreaSeed('Channell Commercial', 'Manufacturing', 'https://www.channell.com/company/careers/'),
+  localAreaSeed('Milgard', 'Manufacturing', 'https://miwd.wd108.myworkdayjobs.com/MITER_Careers', 'workday', 'miwd/MITER_Careers'),
+  localAreaSeed('Kaiser Aluminum', 'Manufacturing', 'https://www.kaiseraluminum.com/careers/'),
+  localAreaSeed('Bourns', 'Manufacturing', 'https://jobs.bourns.com/'),
+  localAreaSeed('Albert A. Webb Associates', 'Engineering', 'https://www.webbassociates.com/careers/'),
+  localAreaSeed('Edwards Lifesciences', 'Healthcare', 'https://edwards.wd5.myworkdayjobs.com/EdwardsCareers', 'workday', 'edwards/EdwardsCareers'),
+  localAreaSeed('Masimo', 'Healthcare', 'https://www.masimo.com/company/careers/'),
+  localAreaSeed('Kia America', 'Manufacturing', 'https://careers.kiausa.com/go/All-Corporate-Opportunities/7152400/25/'),
+  localAreaSeed('In-N-Out Burger', 'Food Service', 'https://talent.innout.com/en_US/careers/SearchJobs/'),
+  localAreaSeed('Alteryx', 'Software', 'https://www.alteryx.com/about-us/careers'),
+  localAreaSeed('Panasonic Avionics', 'Manufacturing', 'https://careers.na.panasonic.com/avionics/jobs'),
+  localAreaSeed('CoreLogic (now Cotality)', 'Technology', 'https://cotality.wd115.myworkdayjobs.com/Global', 'workday', 'cotality/Global'),
+];
+
 export const SEED_EMPLOYERS: SeedEmployer[] = [
   ...RAW.map(([name, ats, slug, industry, size, hq, explicitFamilies]) => ({
     name, ats, slug, industry, size, hq,
@@ -961,6 +1051,7 @@ export const SEED_EMPLOYERS: SeedEmployer[] = [
   ...WORKDAY_SEEDS,
   ...PORTAL_FEED_SEEDS,
   ...BLACK_OWNED_BOARD_SEEDS,
+  ...LOCAL_AREA_SEEDS,
 ];
 
 /**

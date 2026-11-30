@@ -66,6 +66,22 @@ check('same title at different companies without requisition IDs stays distinct'
     row(31, 'Company Two', 'Program Manager'),
   ]).size === 0);
 
+check('local opening remains distinct from a same-title remote opening',
+  duplicateLosers([
+    { ...row(32, 'Company One', 'Program Manager'), bucket: 'tab1' },
+    { ...row(33, 'Company One', 'Program Manager'), bucket: 'local' },
+  ]).size === 0);
+
+check('queued local opening remains distinct from a same-title remote opening',
+  duplicateLosers([
+    { ...row(34, 'Company One', 'Program Manager'), bucket: 'tab1' },
+    {
+      ...row(35, 'Company One', 'Program Manager'),
+      bucket: 'queue',
+      bucket_reason: 'Nearby on-site/hybrid — Original posting date is not published.',
+    },
+  ]).size === 0);
+
 const trackedLosers = duplicateLosers([
   row(40, 'Company One', 'Tracked Program Manager', 'greenhouse:one:40', null, null, 'Viewed'),
   row(41, 'Company One', 'Tracked Program Manager', 'greenhouse:one:41'),
