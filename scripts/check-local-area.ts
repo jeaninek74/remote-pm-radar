@@ -1,8 +1,14 @@
 import { matchLocalArea } from '../server/engine/local-area';
 import { evaluateRawDetailed } from '../server/engine/ingest';
+import { isLocationBlocked, isPayOnlyBlocker } from '../client/src/lib';
 import type { EmployerRow, RawJob } from '../server/engine/types';
 
 let failures = 0;
+
+function check(label: string, passed: boolean): void {
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${label}`);
+  if (!passed) failures += 1;
+}
 
 function checkMatch(label: string, location: string, expectedPlace?: string): void {
   const match = matchLocalArea([location]);
@@ -106,7 +112,7 @@ if (onsiteNoSalary.job && (
   onsiteNoSalary.job.salaryMin !== null
   || onsiteNoSalary.job.caEligibility !== 'confirmed'
   || !onsiteNoSalary.job.remoteStatus.startsWith('On-site · Temecula, CA (')
-  || !onsiteNoSalary.job.bucketReason.includes('On-site within')
+  || !onsiteNoSalary.job.bucketReason.startsWith('Nearby on-site/hybrid — On-site within')
 )) {
   console.log('FAIL local on-site display fields');
   failures += 1;
@@ -202,13 +208,44 @@ checkEvaluation('on-site Austin remains dropped', rawJob({
   locations: ['Austin, TX'],
   workplaceType: 'onsite',
 }), null);
+const oldLocal = evaluateRawDetailed(rawJob({
+  externalId: 'local-check-5',
+  postedAt: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10),
+}), employer);
 checkEvaluation('20-day-old local posting is archived', rawJob({
   externalId: 'local-check-5',
   postedAt: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10),
 }), 'archived');
+if (!oldLocal.job?.bucketReason.startsWith('Nearby on-site/hybrid — ')) {
+  console.log('FAIL archived local reason has local marker');
+  failures += 1;
+} else {
+  console.log('PASS archived local reason has local marker');
+}
+const undatedLocal = evaluateRawDetailed(rawJob({
+  externalId: 'local-check-6',
+  postedAt: null,
+}), employer);
 checkEvaluation('local posting without a date is queued', rawJob({
   externalId: 'local-check-6',
   postedAt: null,
 }), 'queue');
+if (!undatedLocal.job?.bucketReason.startsWith('Nearby on-site/hybrid — ')) {
+  console.log('FAIL queued local reason has local marker');
+  failures += 1;
+} else {
+  console.log('PASS queued local reason has local marker');
+}
+check(
+  'local queue reasons are hidden from remote fallback',
+  isLocationBlocked({ bucketReason: undatedLocal.job?.bucketReason ?? '' }),
+);
+check(
+  'local queue reasons cannot enter the pay-not-published tab',
+  !isPayOnlyBlocker({
+    salaryMin: null,
+    bucketReason: 'Nearby on-site/hybrid — No salary published on the employer posting.',
+  }),
+);
 
 if (failures) throw new Error(`${failures} local-area check(s) failed`);

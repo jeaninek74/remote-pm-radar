@@ -188,7 +188,9 @@ export function isPayOnlyBlocker(job: Pick<Job, 'salaryMin' | 'bucketReason'>): 
 
 export function isLocationBlocked(job: Pick<Job, 'bucketReason'>): boolean {
   const reason = job.bucketReason ?? '';
-  return reason.startsWith('Work arrangement not confirmed remote') || reason.startsWith('Residency restricted');
+  return reason.startsWith('Work arrangement not confirmed remote')
+    || reason.startsWith('Residency restricted')
+    || reason.startsWith('Nearby on-site/hybrid — ');
 }
 
 export function urgencyClass(urgency: string): string {

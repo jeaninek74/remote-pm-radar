@@ -489,6 +489,7 @@ export function evaluateRawDetailed(
         ? `${arrangement}; listed within ${locationDescription}.`
         : `${arrangement} within ${locationDescription}.`;
     }
+    reason = `Nearby on-site/hybrid — ${reason}`;
   } else if (forced) {
     bucket = forced.bucket;
     reason = forced.reason;
@@ -807,7 +808,8 @@ export async function ingestBoardResult(
     const closed = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket='archived',
-              bucket_reason='No longer listed on the employer''s job board (closed or filled).',
+              bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'No longer listed on the employer''s job board (closed or filled).',
               updated_at=now()
         WHERE employer_id = $1
           AND bucket IN (${missingBucketList})
@@ -823,7 +825,8 @@ export async function ingestBoardResult(
     const closed = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket='archived',
-              bucket_reason='No longer listed on the employer''s job board (closed or filled).',
+              bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'No longer listed on the employer''s job board (closed or filled).',
               updated_at=now()
         WHERE employer_id = $1
           AND job_key = ANY($2)
@@ -1286,7 +1289,8 @@ async function executeRun(
     const retiredBoardRows = await q<{ id: number }>(
       `UPDATE jobs
           SET bucket = 'archived',
-              bucket_reason = 'Employer''s job board no longer exists.',
+              bucket_reason = (CASE WHEN jobs.bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                'Employer''s job board no longer exists.',
               updated_at = now()
          FROM employers
         WHERE jobs.employer_id = employers.id
@@ -1542,7 +1546,8 @@ async function executeRun(
         await q(
           `UPDATE jobs
               SET link_status=$2, bucket='queue',
-                  bucket_reason='Application link did not respond during verification \u2014 re-check before applying.',
+                  bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+                    'Application link did not respond during verification \u2014 re-check before applying.',
                   updated_at=now()
             WHERE id=$1`,
           [job.id, check.error ?? `HTTP ${check.status}`],
@@ -1719,7 +1724,8 @@ async function archiveByAge(): Promise<number> {
   const closed = await q<{ id: number }>(
     `UPDATE jobs
         SET bucket='archived',
-            bucket_reason='Exceeded the ' || $1 || '-day posting window (posted ' ||
+            bucket_reason=(CASE WHEN bucket='local' THEN 'Nearby on-site/hybrid — ' ELSE '' END) ||
+              'Exceeded the ' || $1 || '-day posting window (posted ' ||
               to_char(posted_at,'Mon DD') || ').',
             updated_at=now()
       WHERE bucket IN ('tab0','tab1','tab2','local')
