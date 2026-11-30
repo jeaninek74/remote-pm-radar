@@ -642,7 +642,7 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
   const inserted = rows[0];
   if (inserted.inserted && ['tab0', 'tab1', 'tab2', 'local', 'unsalaried', 'queue'].includes(inserted.bucket)) {
     const existingRows = await q<DedupeRow>(
-      `SELECT id, company, title, job_key, requisition_id, posted_at::text
+      `SELECT id, company, title, job_key, requisition_id, posted_at::text, bucket, bucket_reason
          FROM jobs
         WHERE id <> $1
           AND duplicate_of IS NULL
@@ -657,6 +657,8 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
       title: ev.title,
       requisition_id: ev.requisitionId,
       posted_at: ev.postedAt,
+      bucket: ev.bucket,
+      bucket_reason: ev.bucketReason,
     }));
     const match = existingRows.find((row) => dedupeKeys(row).some((key) => keys.has(key)));
     if (match) {
@@ -1635,7 +1637,7 @@ async function dedupeJobs(): Promise<number> {
   const rows = await q<DedupeRow>(
     // Winner order: a role the user is tracking, then an employer link, then the most useful
     // bucket (a salary tab beats Pay not published beats the queue), then the oldest posting.
-    `SELECT id, job_key, company, title, requisition_id, posted_at::text, app_status, link_type, bucket
+    `SELECT id, job_key, company, title, requisition_id, posted_at::text, app_status, link_type, bucket, bucket_reason
        FROM jobs
       WHERE bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
       ORDER BY (app_status IS NOT NULL AND app_status <> 'Not Applied') DESC,

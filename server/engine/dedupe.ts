@@ -11,6 +11,7 @@ export interface DedupeRow {
   app_status?: string | null;
   link_type?: string | null;
   bucket?: string | null;
+  bucket_reason?: string | null;
 }
 
 export function sharedBoardPostingKey(
@@ -47,7 +48,9 @@ export function sharedBoardPostingKey(
 }
 
 export function dedupeKeys(row: DedupeRow): string[] {
-  const keys = [`${companyKey(row.company)}::${titleKey(row.title)}`];
+  const local = row.bucket === 'local'
+    || (row.bucket === 'queue' && row.bucket_reason?.startsWith('Nearby on-site/hybrid — '));
+  const keys = [`${local ? 'local|' : ''}${companyKey(row.company)}::${titleKey(row.title)}`];
   const postingKey = sharedBoardPostingKey(row.job_key, row.company, row.requisition_id, row.title, row.posted_at);
   if (postingKey) keys.push(postingKey);
   return keys;
