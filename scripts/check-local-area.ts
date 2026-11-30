@@ -145,6 +145,15 @@ const fullyRemoteNearby = evaluateRawDetailed(rawJob({
 }), employer);
 check('fully remote Temecula role stays out of the local bucket', fullyRemoteNearby.job?.bucket !== 'local');
 
+const remoteAfterPriorNegation = evaluateRawDetailed(rawJob({
+  externalId: 'local-check-remote-after-prior-negation',
+  locations: ['Irvine, CA'],
+  workplaceType: null,
+  isRemote: null,
+  descriptionText: 'Travel is not required. This fully remote position supports our team.',
+}), employer);
+check('prior-sentence negation does not block fully remote Irvine', remoteAfterPriorNegation.job?.bucket !== 'local');
+
 checkEvaluation('negated fully remote with office days in Irvine remains local', rawJob({
   externalId: 'local-check-not-fully-remote-office',
   title: 'Program Manager',

@@ -357,7 +357,15 @@ const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|i
 function hasUnnegatedExplicitRemoteStatement(text: string): boolean {
   for (const match of text.matchAll(EXPLICIT_REMOTE_STATEMENT)) {
     const index = match.index ?? 0;
-    const precedingText = text.slice(Math.max(0, index - 120), index);
+    const textBeforeMatch = text.slice(0, index);
+    const clauseStart = Math.max(
+      textBeforeMatch.lastIndexOf('.'),
+      textBeforeMatch.lastIndexOf('!'),
+      textBeforeMatch.lastIndexOf('?'),
+      textBeforeMatch.lastIndexOf(';'),
+      textBeforeMatch.lastIndexOf('\n'),
+    );
+    const precedingText = textBeforeMatch.slice(clauseStart + 1);
     if (!NEGATED_REMOTE_STATEMENT.test(precedingText)) return true;
   }
   return false;
