@@ -350,6 +350,8 @@ function standardiseOwnership(status: string): string {
  */
 /** A verb of ownership within a clause of the noun: "lead cross-functional projects", "manage the program budget". */
 const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
+const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/i;
+const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i;
 
 function rawJobKey(raw: RawJob): string {
   return `${raw.source}:${raw.externalId}`.slice(0, 190);
@@ -410,7 +412,10 @@ export function evaluateRawDetailed(
   if (loc.ca === 'not_us') {
     return { job: null, reason: loc.note || 'All listed locations are outside the United States.' };
   }
-  const localMatch = loc.remote !== 'remote' ? matchLocalArea(raw.locations) : null;
+  const arrangementText = `${raw.workplaceType ?? ''} ${raw.title} ${description}`;
+  const explicitRemote = EXPLICIT_REMOTE_STATEMENT.test(description)
+    && !LOCAL_ARRANGEMENT_WORDING.test(arrangementText);
+  const localMatch = loc.remote !== 'remote' && !explicitRemote ? matchLocalArea(raw.locations) : null;
   if (!localMatch && age !== null && age > RULES.archiveDays) {
     return { job: null, reason: `Posting is older than the ${RULES.archiveDays}-day archive window.` };
   }

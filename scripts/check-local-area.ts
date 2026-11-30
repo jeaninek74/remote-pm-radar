@@ -130,6 +130,23 @@ if (!unspecifiedLocal.job?.remoteStatus.startsWith('On-site or hybrid (not state
   console.log('PASS local unknown arrangement display');
 }
 
+const fullyRemoteNearby = evaluateRawDetailed(rawJob({
+  externalId: 'local-check-fully-remote',
+  locations: ['Temecula, CA'],
+  workplaceType: null,
+  isRemote: null,
+  descriptionText: 'This is a fully remote role.',
+}), employer);
+check('fully remote Temecula role stays out of the local bucket', fullyRemoteNearby.job?.bucket !== 'local');
+
+checkEvaluation('hybrid role with three office days in Irvine remains local', rawJob({
+  externalId: 'local-check-hybrid-office',
+  title: 'Program Manager',
+  locations: ['Irvine, CA'],
+  workplaceType: 'hybrid',
+  descriptionText: 'Hybrid, 3 days in office in Irvine.',
+}), 'local');
+
 checkEvaluation('hybrid Irvine at $80K enters local bucket', rawJob({
   externalId: 'local-check-2',
   title: 'Program Manager',
