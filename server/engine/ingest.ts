@@ -1268,6 +1268,9 @@ async function executeRun(
             )
             AND NOT (
               bucket = 'queue' AND posted_confidence = 'inferred' AND source LIKE 'adp-myjobs:%'
+            )
+            AND NOT (
+              bucket = 'queue' AND COALESCE(bucket_reason, '') LIKE '%$130,001%'
             )`,
         [employer.id, LOCATION_RULES_VERSION],
       );

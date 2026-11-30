@@ -17,7 +17,7 @@ type TabKey = 'tab0' | 'tab1' | 'tab2' | 'queue' | 'archive' | 'employers' | 'hi
 
 const TAB_LABELS: Record<TabKey, string> = {
   tab0: '$90K–$110K',
-  tab1: '$110K–$130K',
+  tab1: '$110K–$150K',
   tab2: '$150K+',
   queue: 'Needs verification',
   archive: 'Archived',

@@ -65,7 +65,7 @@ export const DEFAULT_PROFILE: SearchProfile = {
   windowDays: 14,
   bands: {
     tab0: { min: 90_000, max: 109_999, label: '$90K–$110K' },
-    tab1: { min: 110_000, max: 130_000, label: '$110K–$130K' },
+    tab1: { min: 110_000, max: 149_999, label: '$110K–$150K' },
     tab2: { min: 150_000, max: null, label: '$150K+' },
   },
   eligibleStates: ['CA'],
