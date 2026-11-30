@@ -116,7 +116,11 @@ export async function adpMyJobs(employer: EmployerRow, known?: Set<string>): Pro
     const postingInstructions = Array.isArray(record.postingInstructions) ? record.postingInstructions as MyJobsRequisition['postingInstructions'] : [];
     const postedFromInstruction = postingInstructions?.[0]?.timestampLastPosted;
     const text = stripHtml(html);
-    const originalPostedAt = isoDate(String(record.postedDate ?? record.postDate ?? row.postedDate ?? row.postDate ?? ''));
+    const originalPostedAt = [record.postedDate, record.postDate, row.postedDate, row.postDate]
+      .map((value) => isoDate(value == null ? null : String(value)))
+      .find((value): value is string => value !== null) ?? null;
+    // Many ADP MyJobs sites (e.g. World Wide Technology) publish only timestampLastPosted;
+    // it is accepted as the posting date.
     const postedAt = originalPostedAt ?? isoDate(String(postedFromInstruction ?? ''));
     const locationNames = locationsOf(row);
     const remote = locationNames.some((value) => /\bremote\b/i.test(value));
@@ -125,7 +129,7 @@ export async function adpMyJobs(employer: EmployerRow, known?: Set<string>): Pro
       title: String(record.requisitionTitle ?? record.jobTitle ?? row.jobTitle ?? ''), locations: locationNames,
       workplaceType: remote ? 'remote' : null, isRemote: remote || null,
       descriptionHtml: html || null, descriptionText: text || null, applyUrl, linkType: 'employer',
-      postedAt, postedConfidence: originalPostedAt ? 'confirmed' : postedAt ? 'inferred' : 'unknown', salary: parseSalaryFromText(text, 'ADP MyJobs description'),
+      postedAt, postedConfidence: postedAt ? 'confirmed' : 'unknown', salary: parseSalaryFromText(text, 'ADP MyJobs description'),
       requisitionId: reqId,
     });
   }
