@@ -350,8 +350,18 @@ function standardiseOwnership(status: string): string {
  */
 /** A verb of ownership within a clause of the noun: "lead cross-functional projects", "manage the program budget". */
 const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
-const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/i;
+const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/gi;
+const NEGATED_REMOTE_STATEMENT = /\b(?:not|isn't|is\s+not|non|never|no\s+longer)\b(?:\W+\w+){0,3}\W*$/i;
 const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i;
+
+function hasUnnegatedExplicitRemoteStatement(text: string): boolean {
+  for (const match of text.matchAll(EXPLICIT_REMOTE_STATEMENT)) {
+    const index = match.index ?? 0;
+    const precedingText = text.slice(Math.max(0, index - 120), index);
+    if (!NEGATED_REMOTE_STATEMENT.test(precedingText)) return true;
+  }
+  return false;
+}
 
 function rawJobKey(raw: RawJob): string {
   return `${raw.source}:${raw.externalId}`.slice(0, 190);
@@ -412,8 +422,8 @@ export function evaluateRawDetailed(
   if (loc.ca === 'not_us') {
     return { job: null, reason: loc.note || 'All listed locations are outside the United States.' };
   }
-  const arrangementText = `${raw.workplaceType ?? ''} ${raw.title} ${description}`;
-  const explicitRemote = EXPLICIT_REMOTE_STATEMENT.test(description)
+  const arrangementText = `${raw.workplaceType ?? ''} ${raw.title} ${raw.locations.join(' ')} ${description}`;
+  const explicitRemote = hasUnnegatedExplicitRemoteStatement(description)
     && !LOCAL_ARRANGEMENT_WORDING.test(arrangementText);
   const localMatch = loc.remote !== 'remote' && !explicitRemote ? matchLocalArea(raw.locations) : null;
   if (!localMatch && age !== null && age > RULES.archiveDays) {

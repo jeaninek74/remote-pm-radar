@@ -145,6 +145,24 @@ const fullyRemoteNearby = evaluateRawDetailed(rawJob({
 }), employer);
 check('fully remote Temecula role stays out of the local bucket', fullyRemoteNearby.job?.bucket !== 'local');
 
+checkEvaluation('negated fully remote with office days in Irvine remains local', rawJob({
+  externalId: 'local-check-not-fully-remote-office',
+  title: 'Program Manager',
+  locations: ['Irvine, CA'],
+  workplaceType: null,
+  isRemote: null,
+  descriptionText: 'This role is not fully remote; 3 days in office.',
+}), 'local');
+
+checkEvaluation('negated fully remote with hybrid location remains local', rawJob({
+  externalId: 'local-check-not-fully-remote-hybrid-location',
+  title: 'Program Manager',
+  locations: ['Irvine, CA (Hybrid)'],
+  workplaceType: null,
+  isRemote: null,
+  descriptionText: 'This position is not fully remote.',
+}), 'local');
+
 checkEvaluation('hybrid role with three office days in Irvine remains local', rawJob({
   externalId: 'local-check-hybrid-office',
   title: 'Program Manager',
