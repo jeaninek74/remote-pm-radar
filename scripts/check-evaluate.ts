@@ -87,6 +87,16 @@ check(
   projectScheduler.reason !== 'Title needs project or program responsibilities in the description.',
 );
 
+const leadershipBenefitsScrumMaster = evaluateRawDetailed(rawJob({
+  title: 'Scrum Master',
+  descriptionText: 'Facilitates daily standups. Benefits include leadership development programs.',
+}));
+check(
+  'leadership development benefits do not satisfy Scrum Master project evidence',
+  leadershipBenefitsScrumMaster.job === null
+    && leadershipBenefitsScrumMaster.reason === 'Title needs project or program responsibilities in the description.',
+);
+
 const constructionManager = evaluateRawDetailed(rawJob({
   title: 'Construction Manager',
   descriptionText: 'You will manage multiple capital projects from design to closeout.',
