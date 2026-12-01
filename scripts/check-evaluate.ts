@@ -68,4 +68,42 @@ check(
   JSON.stringify(evaluateRaw(validRaw, employer)) === JSON.stringify(valid.job),
 );
 
+const scrumMaster = evaluateRawDetailed(rawJob({
+  title: 'Scrum Master',
+  descriptionText: 'Coordinates daily standups.',
+}), employer);
+check(
+  'Scrum Master without project responsibilities is rejected by the title evidence gate',
+  scrumMaster.job === null
+    && scrumMaster.reason === 'Title needs project or program responsibilities in the description.',
+);
+
+const projectScheduler = evaluateRawDetailed(rawJob({
+  title: 'Project Scheduler',
+  descriptionText: 'Plan and schedule construction projects.',
+}));
+check(
+  'Project Scheduler passes the title evidence gate with planning and scheduling responsibilities',
+  projectScheduler.reason !== 'Title needs project or program responsibilities in the description.',
+);
+
+const leadershipBenefitsScrumMaster = evaluateRawDetailed(rawJob({
+  title: 'Scrum Master',
+  descriptionText: 'Facilitates daily standups. Benefits include leadership development programs.',
+}));
+check(
+  'leadership development benefits do not satisfy Scrum Master project evidence',
+  leadershipBenefitsScrumMaster.job === null
+    && leadershipBenefitsScrumMaster.reason === 'Title needs project or program responsibilities in the description.',
+);
+
+const constructionManager = evaluateRawDetailed(rawJob({
+  title: 'Construction Manager',
+  descriptionText: 'You will manage multiple capital projects from design to closeout.',
+}), employer);
+check(
+  'Construction Manager with project responsibilities passes the title evidence gate',
+  constructionManager.reason !== 'Title needs project or program responsibilities in the description.',
+);
+
 if (failures) throw new Error(`${failures} evaluation check(s) failed`);

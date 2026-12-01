@@ -92,6 +92,8 @@ export interface RoleFamily {
   searchTerms: string[];
   /** Any match qualifies a posting for this family. */
   titlePatterns: RegExp[];
+  /** Titles that qualify only when the description shows project/program responsibilities. */
+  projectEvidenceTitles?: RegExp[];
   /** Titles that must never qualify unless `disqualifiedAllow` also matches. */
   disqualifiers: RegExp[];
   /** Rescue pattern for a disqualified title that still names the target role. */

@@ -73,6 +73,27 @@ const reportsTo = extract({
 check('reporting line retains the role title and basis', reportsTo.reportsTo === 'VP, Operations'
   && reportsTo.likelyManagerTitle === 'VP, Operations'
   && reportsTo.likelyManagerBasis === 'posting');
+check('reporting line excludes the following role clause', extract({
+  description: 'Reporting to the Director of Commercial Project Management, the Project Manager will coordinate delivery.',
+}).reportsTo === 'Director of Commercial Project Management');
+check('reporting line preserves uppercase IS within a manager title', extract({
+  description: 'Reports to the Director of IS Operations.',
+}).reportsTo === 'Director of IS Operations');
+check('reporting line preserves an article-led capitalized title', extract({
+  description: 'Reporting to the Vice President, the Americas.',
+}).reportsTo === 'Vice President, the Americas');
+check('reporting line stops at an article-led subordinate clause after a capitalized role', extract({
+  description: 'Reporting to the Director of Commercial Project Management, the Project Manager will lead delivery.',
+}).reportsTo === 'Director of Commercial Project Management');
+check('reporting line strips an above-level suffix', extract({
+  description: 'Reports to the Technology Project Manager or above.',
+}).reportsTo === 'Technology Project Manager');
+check('comma-separated reporting titles remain intact', extract({
+  description: 'Reports to the Senior Consultant, Director, or AVP.',
+}).reportsTo === 'Senior Consultant, Director, or AVP');
+check('reporting line stops before a relative clause', extract({
+  description: 'Reports directly to the VP of Operations who oversees enterprise delivery.',
+}).reportsTo === 'VP of Operations');
 
 check('department from the ATS takes priority over description', extract({
   department: 'Clinical Operations',
@@ -131,6 +152,18 @@ check('project title includes department in inferred manager title', extract({
   department: 'Project Controls',
 }).likelyManagerTitle === 'Director of Project Management (PMO), Project Controls');
 check('operations title infers operations leadership', extract({ title: 'Operations Manager' }).likelyManagerTitle === 'Director of Operations');
+check('senior buyer falls back to the Chief Procurement Officer', extract({
+  title: 'Senior Buyer',
+}).likelyManagerTitle === 'Chief Procurement Officer');
+check('procurement specialist infers procurement leadership', extract({
+  title: 'Procurement Specialist',
+}).likelyManagerTitle === 'Director of Procurement');
+check('supply chain manager infers supply chain leadership', extract({
+  title: 'Supply Chain Manager',
+}).likelyManagerTitle === 'Director of Supply Chain');
+check('procurement program manager keeps program leadership inference', extract({
+  title: 'Procurement Program Manager',
+}).likelyManagerTitle === 'Director of Program Management');
 check('delivery and implementation titles infer delivery leadership', extract({
   title: 'Implementation Manager',
 }).likelyManagerTitle === 'Director of Delivery');

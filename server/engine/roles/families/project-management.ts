@@ -14,6 +14,8 @@ const RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer
 const OPERATIONS_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|supervisor|administrator|executive|vp|vice president|president)`;
 const OPERATIONS_TECHNICAL_PREFIX = String.raw`(?<!\b(?:it|network|security|cyber|cloud|data|database|devops|dev|technical|technology|systems?|infrastructure|platform|noc|soc|site reliability|data center|server|production support)\s+)`;
 const OPERATIONS_QUALIFIERS = String.raw`(?:[a-z][a-z-]*[\s,&/-]+){0,3}`;
+const PROCUREMENT_LEADS = String.raw`(?:procurement|purchasing|sourcing|strategic sourcing|supply chain|vendor|vendor management|supplier|supplier management|category|commodity)`;
+const PROCUREMENT_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|specialist|administrator|analyst|coordinator|supervisor|agent|executive|vp|vice president|partner|buyer|negotiator|consultant|professional)`;
 
 const SEARCH_LEADS = ['project', 'program', 'programme', 'portfolio', 'pmo', 'delivery', 'implementation', 'transformation', 'integration', 'deployment', 'onboarding', 'migration'];
 const SEARCH_RANKS = ['manager', 'management', 'director', 'lead', 'coordinator', 'consultant', 'specialist', 'officer', 'principal'];
@@ -24,10 +26,20 @@ const SEARCH_EXTRA = [
   'operations manager', 'director of operations', 'operations director', 'head of operations',
   'business operations', 'strategy and operations', 'clinical operations manager',
   'healthcare operations manager', 'marketing operations manager',
-  'strategic initiatives', 'continuous improvement', 'scrum master', 'agile delivery', 'release manager',
-  'engagement manager', 'customer implementation', 'clinical program manager', 'construction project manager',
+  'strategic initiatives', 'continuous improvement', 'agile delivery',
+  'customer implementation', 'clinical program manager', 'construction project manager',
   'capital projects', 'infrastructure program manager', 'epic project manager', 'erp project manager',
   'workday project manager', 'salesforce project manager', 'digital transformation', 'business transformation',
+  'Engagement Manager', 'Initiative Lead', 'Launch Manager', 'Rollout Manager', 'Transition Manager',
+  'Workstream Lead', 'Project Executive', 'Scrum Master', 'Agile Coach', 'Release Train Engineer',
+  'Release Manager', 'Construction Manager', 'Capital Projects Manager', 'Project Scheduler',
+  'Planner Scheduler', 'Project Analyst', 'Program Analyst', 'Management Analyst', 'Clinical Trial Manager',
+  'Study Manager', 'Grants Manager', 'Process Improvement Manager', 'Governance Manager',
+  'Procurement Manager', 'Procurement Director', 'Director of Procurement', 'Procurement Specialist',
+  'Procurement Analyst', 'Chief Procurement Officer', 'Purchasing Manager', 'Purchasing Agent', 'Buyer',
+  'Senior Buyer', 'Sourcing Manager', 'Strategic Sourcing Manager', 'Sourcing Specialist', 'Category Manager',
+  'Contracts Manager', 'Contract Specialist', 'Contracts Administrator', 'Supply Chain Manager',
+  'Supply Chain Director', 'Supply Chain Analyst', 'Vendor Manager', 'Vendor Management', 'Supplier Manager',
 ];
 
 /** The 86 nontechnical titles named in Jeanine's master prompt (§3). Every one is searched and recognised. */
@@ -130,6 +142,37 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\boperational excellence (?:manager|lead|director)\b/i,
     /\bstrategic initiatives (?:manager|lead|director)\b/i,
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
+    new RegExp(String.raw`(?<!\btalent\s+)\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
+    /(?<!\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital|and)\s+)\bacquisitions?\s+(?:program\s+)?(?:specialist|analyst|manager|officer|director|lead|professional)\b/i,
+    new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)(?<!\btalent\s+)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
+    /\bchief procurement officer\b/i,
+    /(?<!\b(?:media|space|ad|advertising|programmatic|home|time)\s+)\bbuyer\b(?!'?s\s+agent)/i,
+    /\bpurchasing agent\b/i,
+    /\bpurchaser\b/i,
+    /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b/i,
+  ],
+
+  projectEvidenceTitles: [
+    /\bengagement (?:manager|lead|leader|director)\b/i,
+    /\binitiatives? (?:lead|leader|manager|director)\b/i,
+    /\b(?:launch|rollout|roll-out|transition) (?:manager|lead|leader|director)\b/i,
+    /\bwork ?stream (?:lead|leader|manager)\b/i,
+    /\bproject executive\b/i,
+    /\bscrum master\b/i,
+    /\bagile (?:coach|delivery (?:manager|lead))\b/i,
+    /\brelease train engineer\b/i,
+    /\brelease (?:manager|lead)\b/i,
+    /\bconstruction manager\b/i,
+    /\bcapital (?:projects?|improvements?) (?:manager|director|lead)\b/i,
+    /\bproject scheduler\b/i,
+    /\bplanner\s*[\/&-]?\s*scheduler\b/i,
+    /\b(?:project|program|programme) analyst\b/i,
+    /\bmanagement analyst\b/i,
+    /\bclinical (?:trial|study|research) manager\b/i,
+    /\bstudy manager\b/i,
+    /\bgrants? manager\b/i,
+    /\bprocess improvement (?:manager|lead|director)\b/i,
+    /\bgovernance manager\b/i,
   ],
 
   disqualifiers: [
@@ -154,6 +197,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     { label: 'Transformation', patterns: [/transformation|change management/] },
     { label: 'Implementation / Delivery', patterns: [/implementation|deployment|integration|migration|onboarding|delivery/] },
     { label: 'Project', patterns: [/project/] },
+    { label: 'Procurement / Supply Chain', patterns: [/procure|purchas|sourcing|buyer|supply chain|vendor|supplier|contracts?\b|category manag|commodity/] },
   ],
   defaultTitleFamily: 'Project',
 
