@@ -76,6 +76,15 @@ check('reporting line retains the role title and basis', reportsTo.reportsTo ===
 check('reporting line excludes the following role clause', extract({
   description: 'Reporting to the Director of Commercial Project Management, the Project Manager will coordinate delivery.',
 }).reportsTo === 'Director of Commercial Project Management');
+check('reporting line preserves uppercase IS within a manager title', extract({
+  description: 'Reports to the Director of IS Operations.',
+}).reportsTo === 'Director of IS Operations');
+check('reporting line preserves an article-led capitalized title', extract({
+  description: 'Reporting to the Vice President, the Americas.',
+}).reportsTo === 'Vice President, the Americas');
+check('reporting line stops at an article-led subordinate clause after a capitalized role', extract({
+  description: 'Reporting to the Director of Commercial Project Management, the Project Manager will lead delivery.',
+}).reportsTo === 'Director of Commercial Project Management');
 check('reporting line strips an above-level suffix', extract({
   description: 'Reports to the Technology Project Manager or above.',
 }).reportsTo === 'Technology Project Manager');

@@ -215,10 +215,11 @@ function reportsToFromText(text: string): string | null {
   const pattern = /\b(?:reports?(?:\s+directly)?\s+to|reporting\s+to|under\s+the\s+direction\s+of)\s+(?:(?:the|our)\s+)?([^.!?;\n]+)/gi;
   for (const match of text.matchAll(pattern)) {
     const captured = normalizeWhitespace(match[1]);
-    const commaClause = [...captured.matchAll(/,\s+(?:the|this|that|you|we|our|a|an|who|which|and|with|where|in|on|as|for|to|will)\b/gi)]
+    const articleClause = /,\s+(?:the|this|a|an|our)\s+(?:[A-Z][\w&\/-]*\s+){0,5}(?:will|is|are|serves|works|must|has|plays|leads|manages|oversees|supports)\b/.exec(captured);
+    const commaClause = [...captured.matchAll(/,\s+(?:that|you|we|who|which|and|with|where|in|on|as|for|to|will)\b/gi)]
       .find((candidate) => !/^[A-Z]/.test(/,\s+(\S+)/.exec(candidate[0])?.[1] ?? ''));
-    const otherClause = /\s+(?:who|which|that|will|is|to help|to drive)\b/i.exec(captured);
-    const cutAt = [commaClause?.index, otherClause?.index]
+    const otherClause = /\s+(?:who|which|that|will|is|to help|to drive)\b/.exec(captured);
+    const cutAt = [articleClause?.index, commaClause?.index, otherClause?.index]
       .filter((index): index is number => index !== undefined)
       .reduce<number | undefined>((earliest, index) => earliest === undefined ? index : Math.min(earliest, index), undefined);
     let title = (cutAt === undefined ? captured : captured.slice(0, cutAt))
