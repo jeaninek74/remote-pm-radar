@@ -28,6 +28,15 @@ const HEADERS: { header: string; key: keyof JobRow; width: number }[] = [
   { header: 'Black-Owned Business Verification', key: 'blackOwned', width: 26 },
   { header: 'Ownership Verification Source', key: 'ownershipSource', width: 44 },
   { header: 'Direct Employer Application Link', key: 'applyUrl', width: 52 },
+  { header: 'Apply Direct', key: 'applyDirect', width: 14 },
+  { header: 'Apply Direct Evidence', key: 'applyDirectEvidence', width: 42 },
+  { header: 'Hiring Contact Name', key: 'contactName', width: 24 },
+  { header: 'Hiring Contact Title', key: 'contactTitle', width: 28 },
+  { header: 'Hiring Contact Email', key: 'contactEmail', width: 32 },
+  { header: 'Reports To', key: 'reportsTo', width: 30 },
+  { header: 'Department', key: 'department', width: 26 },
+  { header: 'Likely Manager Title', key: 'likelyManagerTitle', width: 32 },
+  { header: 'Likely Manager Basis', key: 'likelyManagerBasis', width: 18 },
   { header: 'Application Link Verified', key: 'linkVerifiedAt', width: 20 },
   { header: 'Job Requisition ID', key: 'requisitionId', width: 20 },
   { header: 'Job Status', key: 'bucket', width: 18 },
@@ -80,6 +89,7 @@ function valueFor(job: JobRow, key: keyof JobRow): string | number | null {
     case 'salaryMin': return job.salaryMin;
     case 'salaryMax': return job.salaryMax;
     case 'hourlyRate': return job.hourlyRate;
+    case 'applyDirect': return job.applyDirect ? 'Yes' : 'No';
     default: return (job[key] as string | null) ?? '';
   }
 }
@@ -138,15 +148,15 @@ function addJobSheet(workbook: ExcelJS.Workbook, { title, jobs, tabColor }: Shee
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PAPER } };
       });
     }
-    const linkCell = row.getCell(20);
+    const linkCell = row.getCell(HEADERS.findIndex((headerColumn) => headerColumn.key === 'applyUrl') + 1);
     const url = String(linkCell.value ?? '');
     if (/^https?:\/\//.test(url)) {
       linkCell.value = { text: url, hyperlink: url };
       linkCell.font = { color: { argb: 'FF1155CC' }, underline: true, size: 9 };
     }
-    const salaryCell = row.getCell(12);
+    const salaryCell = row.getCell(HEADERS.findIndex((headerColumn) => headerColumn.key === 'salaryMin') + 1);
     if (typeof salaryCell.value === 'number') salaryCell.numFmt = '"$"#,##0';
-    const salaryMaxCell = row.getCell(13);
+    const salaryMaxCell = row.getCell(HEADERS.findIndex((headerColumn) => headerColumn.key === 'salaryMax') + 1);
     if (typeof salaryMaxCell.value === 'number') salaryMaxCell.numFmt = '"$"#,##0';
   });
 

@@ -1,0 +1,156 @@
+import { buildOutreachNote } from '../client/src/outreach';
+import { extractContacts } from '../server/engine/contacts';
+
+let failures = 0;
+
+function check(label: string, passed: boolean): void {
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${label}`);
+  if (!passed) failures += 1;
+}
+
+function extract(overrides: Partial<Parameters<typeof extractContacts>[0]> = {}) {
+  return extractContacts({
+    title: 'Program Manager',
+    company: 'Acme Inc.',
+    description: '',
+    category: 'Nontechnical',
+    ...overrides,
+  });
+}
+
+const apply = extract({
+  description: 'To apply, send your resume to jobs@acme.com. The team reviews applications weekly.',
+});
+check('application email is kept and marks direct application', apply.contactEmail === 'jobs@acme.com' && apply.applyDirect);
+check('direct evidence is the qualifying sentence', apply.applyDirectEvidence?.startsWith('To apply, send your resume') === true);
+
+const mailto = extract({
+  description: 'Please send your resume to the hiring manager.',
+  descriptionHtml: '<p>Please send your resume to <a href="mailto:manager@acme.com">the hiring manager</a>.</p>',
+});
+check('mailto links are read with their surrounding sentence', mailto.contactEmail === 'manager@acme.com' && mailto.applyDirect);
+
+const accommodation = extract({
+  description: 'For reasonable accommodations, contact disability@acme.com. To apply, email hiring@acme.com with your resume.',
+});
+check('accommodation email is rejected while application email remains', accommodation.contactEmail === 'hiring@acme.com');
+
+const info = extract({ description: 'To apply, send your resume to info@acme.com.' });
+check('info address is allowed only in an application sentence', info.contactEmail === 'info@acme.com');
+check('info address without application wording is rejected', extract({ description: 'Questions? Email info@acme.com.' }).contactEmail === null);
+check('EEO addresses are rejected as non-hiring contacts', extract({
+  description: 'For EEO questions, contact eeo@acme.com.',
+}).contactEmail === null);
+
+const contact = extract({
+  description: 'Hiring Manager: Maria Lopez, Senior Program Director.\nPlease contact Maria Lopez at maria.lopez@acme.com to apply.',
+});
+check('named hiring manager and title are extracted', contact.contactName === 'Maria Lopez' && contact.contactTitle === 'Senior Program Director');
+check('named contact email is linked to direct-application evidence', contact.contactEmail === 'maria.lopez@acme.com' && contact.applyDirect);
+check('a named recruiter is kept with a Recruiter title', extract({
+  description: 'Recruiter: Taylor Morgan.',
+}).contactName === 'Taylor Morgan' && extract({
+  description: 'Recruiter: Taylor Morgan.',
+}).contactTitle === 'Recruiter');
+
+const contactPhrase = extract({
+  description: 'Questions? Please contact Jordan Lee, Senior PMO Director, at jordan.lee@acme.com.',
+});
+check('please-contact name, title, and email are extracted', contactPhrase.contactName === 'Jordan Lee'
+  && contactPhrase.contactTitle === 'Senior PMO Director'
+  && contactPhrase.contactEmail === 'jordan.lee@acme.com');
+
+const reportsTo = extract({
+  description: 'Reporting to the VP, Operations, you will lead cross-functional programs and improve delivery.',
+});
+check('reporting line retains the role title and basis', reportsTo.reportsTo === 'VP, Operations'
+  && reportsTo.likelyManagerTitle === 'VP, Operations'
+  && reportsTo.likelyManagerBasis === 'posting');
+
+check('department from the ATS takes priority over description', extract({
+  department: 'Clinical Operations',
+  description: 'Department: Finance',
+}).department === 'Clinical Operations');
+check('department is extracted from a team sentence', extract({
+  description: 'This role joins our Clinical Operations team to improve services.',
+}).department === 'Clinical Operations');
+
+const falsePositive = extract({
+  description: 'Contact: Equal Opportunity Employer. The United States team is hiring.',
+});
+check('common label and organization phrases are not extracted as names', falsePositive.contactName === null);
+check('employer name is rejected as a contact', extract({
+  description: 'Contact: Acme Inc. at jobs@acme.com',
+}).contactName === null);
+check('recruitment fraud address and sentence are rejected', extract({
+  description: 'Warning: recruitment scam. Report fraud@acme.com.',
+}).contactEmail === null && !extract({
+  description: 'Warning: recruitment scam. Report fraud@acme.com.',
+}).applyDirect);
+check('direct-to-hiring-manager wording marks a direct application without an address', extract({
+  description: 'Please apply directly to the hiring manager.',
+}).applyDirect);
+
+check('program title infers program management', extract({ title: 'Program Manager' }).likelyManagerTitle === 'Director of Program Management');
+check('project title includes department in inferred manager title', extract({
+  title: 'Project Manager',
+  department: 'Project Controls',
+}).likelyManagerTitle === 'Director of Project Management (PMO), Project Controls');
+check('operations title infers operations leadership', extract({ title: 'Operations Manager' }).likelyManagerTitle === 'Director of Operations');
+check('delivery and implementation titles infer delivery leadership', extract({
+  title: 'Implementation Manager',
+}).likelyManagerTitle === 'Director of Delivery');
+check('technical program title infers engineering programs', extract({
+  title: 'Technical Program Manager',
+}).likelyManagerTitle === 'Director of Engineering Programs');
+check('senior title infers a vice president in the department', extract({
+  title: 'Senior Project Manager',
+  department: 'Clinical Operations',
+}).likelyManagerTitle === 'Vice President of Clinical Operations');
+check('all category values have deterministic fallback titles', [
+  ['Technical', 'Director of Engineering Programs'],
+  ['Nontechnical', 'Director of Program Management'],
+  ['Hybrid', 'Director of Project Management (PMO)'],
+].every(([category, expected]) => extract({
+  title: 'Coordinator',
+  category,
+}).likelyManagerTitle === expected));
+
+const note = buildOutreachNote({
+  title: 'Senior Program Manager',
+  company: 'Acme Inc.',
+  requisitionId: 'REQ-104',
+  contactName: 'Maria Lopez',
+  likelyManagerTitle: 'Director of Program Management',
+  category: 'Nontechnical',
+  matchReasons: ['Program governance — portfolio planning and delivery', 'Stakeholder alignment — cross-functional teams'],
+  applyDirect: true,
+  contactEmail: 'maria.lopez@acme.com',
+});
+const wordCount = note.trim().split(/\s+/).length;
+check('outreach note includes the direct-application subject and requisition', note.includes('Subject: Application: Senior Program Manager (REQ-104)'));
+check('outreach note greets by first name, references careers page and attached resume', note.includes('Hello Maria,')
+  && note.includes("Acme Inc.'s careers page")
+  && note.includes("I've attached my resume."));
+check('outreach note includes two match reasons, a 15-minute ask, and required sign-off', note.includes('portfolio planning and delivery')
+  && note.includes('cross-functional teams')
+  && note.includes('15-minute conversation')
+  && note.endsWith('Best regards,\nJeanine Kendricks'));
+check('outreach note stays near 90–120 words', wordCount >= 90 && wordCount <= 120);
+
+const inferredGreeting = buildOutreachNote({
+  title: 'Program Manager',
+  company: 'Acme',
+  requisitionId: null,
+  contactName: null,
+  likelyManagerTitle: 'Director of Program Management',
+  category: 'Technical',
+  matchReasons: [],
+  applyDirect: false,
+  contactEmail: null,
+});
+check('outreach fallback greets the likely manager and uses category-based reasons', inferredGreeting.startsWith('Hello Director of Program Management,')
+  && inferredGreeting.includes('technical delivery and cross-functional priorities')
+  && !inferredGreeting.includes('Subject:'));
+
+if (failures) throw new Error(`${failures} contact check(s) failed`);

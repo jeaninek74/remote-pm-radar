@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Job, LocalArea } from '../types';
 import { compareJobsByPostedDate } from '../job-sort';
+import { HiringTeam } from './HiringTeam';
+import { OutreachNote } from './OutreachNote';
 import {
   ageLabel, caBadge, categoryLabel, dateLabel, foundLabel, isNewlyFound,
   isLocationBlocked, isPayOnlyBlocker, salaryLabel, salarySubLabel,
@@ -14,7 +16,7 @@ const TABS: { key: BoardTab; name: string; range: string }[] = [
   { key: 'tab1', name: 'Tab 2', range: '$110K–$150K' },
   { key: 'tab2', name: 'Tab 3', range: '$150K+' },
   { key: 'nopay', name: 'Pay not published', range: 'remote, CA-eligible, no salary stated' },
-  { key: 'tracked', name: 'Viewed / Applied', range: 'roles you checked off' },
+  { key: 'tracked', name: 'Interested / Viewed / Applied', range: 'roles you are tracking' },
 ];
 
 /** A role leaves the search tabs once it has any status other than "Not Applied". */
@@ -88,6 +90,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
 
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [ownCareersOnly, setOwnCareersOnly] = useState(false);
+  const [applyDirectOnly, setApplyDirectOnly] = useState(false);
   /**
    * Immediate hires are counted across every tab, not the current one: the point of
    * the strip is to show that work is moving right now even when the visible tab is
@@ -100,10 +103,10 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
 
   const listed = useMemo(() => {
     const jobsToShow = urgentOnly ? urgent : active;
-    return ownCareersOnly
-      ? jobsToShow.filter((job) => job.employerAts === 'manual' || job.employerAts === 'browser')
-      : jobsToShow;
-  }, [active, ownCareersOnly, urgent, urgentOnly]);
+    return jobsToShow
+      .filter((job) => !applyDirectOnly || job.applyDirect)
+      .filter((job) => !ownCareersOnly || job.employerAts === 'manual' || job.employerAts === 'browser');
+  }, [active, applyDirectOnly, ownCareersOnly, urgent, urgentOnly]);
 
   const counts = useMemo(() => {
     return {
@@ -138,9 +141,10 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
     () => (tab === 'tracked' || tab === 'local' ? [] : open
       .filter((job) => job.bucket === 'queue')
       .filter((job) => !isLocationBlocked(job))
+      .filter((job) => !applyDirectOnly || job.applyDirect)
       .filter((job) => !ownCareersOnly || job.employerAts === 'manual' || job.employerAts === 'browser')
       .sort(compareJobsByPostedDate)),
-    [open, ownCareersOnly, tab],
+    [applyDirectOnly, open, ownCareersOnly, tab],
   );
   const current = tabs.find((item) => item.key === tab) ?? TABS[1];
 
@@ -203,6 +207,13 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
           </button>
           <button
             className="ghost-btn"
+            aria-pressed={applyDirectOnly}
+            onClick={() => setApplyDirectOnly((value) => !value)}
+          >
+            Apply direct only
+          </button>
+          <button
+            className="ghost-btn"
             onClick={() => setUrgentOnly((value) => !value)}
             disabled={!urgentOnly && urgent.length === 0}
           >
@@ -224,7 +235,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
               ? `On-site and hybrid project/program roles within ${profile.localArea.radiusMiles} mi of ${profile.localArea.label}; any pay, including postings without published salary. Remote roles stay in the remote tabs.`
             : tab === 'nopay'
               ? 'Fully remote, California-eligible project and program roles where the employer published no base salary. The pay is unknown, not estimated — open the posting to check before applying.'
-              : 'Roles you checked as Viewed or Applied. They stay here after every sweep, even once the posting closes. Uncheck a box to send a role back to its tab.'}
+          : 'Roles you checked as Interested, Viewed, or Applied. They stay here after every sweep, even once the posting closes.'}
       </p>
 
       <div className="simple-controls">
@@ -264,7 +275,7 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
       ) : shown.length === 0 && tab === 'tracked' ? (
         <div className="simple-empty">
           <p>No roles checked yet.</p>
-          <p className="muted">Tick “Viewed” or “Applied” on any role and it moves here.</p>
+          <p className="muted">Tick “Interested”, “Viewed”, or “Applied” on any role and it moves here.</p>
         </div>
       ) : shown.length === 0 && tab === 'local' ? (
         <div className="simple-empty">
@@ -297,6 +308,8 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
                     {job.hqState ? <><span className="dot">·</span>{job.hqState}</> : null}
                   </div>
                   <p className="jobrow-desc">{job.descriptionExcerpt}</p>
+                  <HiringTeam job={job} />
+                  <OutreachNote job={job} />
                 </div>
                 <div className="jobrow-side">
                   <div className={`jobrow-pay${job.salaryMin ? '' : ' muted-pay'}`}>
@@ -315,6 +328,9 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
                     <span className={`pill cat-${job.category.toLowerCase()}`}>{categoryLabel(job.category)}</span>
                     <span className={`pill ${ca.cls}`} title={ca.title}>{ca.label}</span>
                     {tab === 'local' ? <span className="pill">{job.remoteStatus}</span> : null}
+                    {job.applyDirect ? (
+                      <span className="pill apply-direct" title={job.applyDirectEvidence ?? undefined}>Apply direct</span>
+                    ) : null}
                     {job.urgency === 'High' ? <span className="pill urgent">Urgent</span> : null}
                     {job.blackOwned === 'Verified Black-owned' ? <span className="pill bo">Black-owned</span> : null}
                   </div>
@@ -326,7 +342,17 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
                     <label>
                       <input
                         type="checkbox"
-                        checked={isTracked(job)}
+                        checked={job.appStatus === 'Interested'}
+                        disabled={APPLIED_OR_LATER.has(job.appStatus)}
+                        onChange={(event) => onTrack(job.id, event.target.checked ? 'Interested' : 'Not Applied')}
+                      />
+                      Interested
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={job.appStatus === 'Viewed' || APPLIED_OR_LATER.has(job.appStatus)}
+                        disabled={APPLIED_OR_LATER.has(job.appStatus)}
                         onChange={(event) => onTrack(job.id, event.target.checked ? 'Viewed' : 'Not Applied')}
                       />
                       Viewed

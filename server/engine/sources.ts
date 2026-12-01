@@ -83,6 +83,7 @@ interface GhJob {
   company_name?: string;
   content?: string;
   metadata?: { name?: string; value?: string | null }[] | null;
+  departments?: { name?: string }[] | null;
 }
 
 async function greenhouse(employer: EmployerRow, known?: Set<string>): Promise<BoardFetchResult> {
@@ -122,6 +123,12 @@ async function greenhouse(employer: EmployerRow, known?: Set<string>): Promise<B
     }
     const metadata = detail?.metadata ?? job.metadata ?? null;
     const workplaceType = metadata?.find((m) => /workplace|remote|location type/i.test(m?.name ?? ''))?.value ?? null;
+    const department = (detail?.departments ?? job.departments ?? [])
+      .map((entry) => entry.name?.trim())
+      .filter(Boolean)
+      .join(', ')
+      || metadata?.find((m) => /department|team/i.test(m?.name ?? ''))?.value?.trim()
+      || null;
     const salary = parsePayRangeBlock(rawContent) ?? pickSalary(description, 'Greenhouse posting');
     jobs.push({
       source: `greenhouse:${employer.slug}`,
@@ -132,7 +139,9 @@ async function greenhouse(employer: EmployerRow, known?: Set<string>): Promise<B
       title: job.title,
       locations: [job.location?.name ?? ''].filter(Boolean),
       workplaceType,
+      descriptionHtml: rawContent || null,
       descriptionText: description,
+      department,
       applyUrl: job.absolute_url,
       linkType: 'employer',
       postedAt: isoDate(job.first_published ?? job.updated_at),
@@ -206,6 +215,7 @@ async function lever(employer: EmployerRow): Promise<BoardFetchResult> {
       title: posting.text,
       locations,
       workplaceType: posting.workplaceType ?? null,
+      department: posting.categories?.department ?? posting.categories?.team ?? null,
       descriptionText: description,
       applyUrl: posting.hostedUrl ?? posting.applyUrl ?? `https://jobs.lever.co/${employer.slug}/${posting.id}`,
       linkType: 'employer',
@@ -266,7 +276,9 @@ async function ashby(employer: EmployerRow): Promise<BoardFetchResult> {
       locations,
       workplaceType: job.workplaceType ?? null,
       isRemote: job.isRemote ?? null,
+      descriptionHtml: job.descriptionHtml ?? null,
       descriptionText: description,
+      department: job.department ?? job.team ?? null,
       applyUrl: job.applyUrl ?? job.jobUrl ?? `https://jobs.ashbyhq.com/${employer.slug}/${job.id}`,
       linkType: 'employer',
       postedAt: isoDate(job.publishedAt ?? job.updatedAt),
@@ -325,6 +337,7 @@ async function workable(employer: EmployerRow): Promise<BoardFetchResult> {
       locations: locations.filter(Boolean),
       workplaceType: job.telecommuting ? 'remote' : null,
       isRemote: job.telecommuting ?? null,
+      descriptionHtml: job.description ?? null,
       descriptionText: description,
       applyUrl: job.application_url ?? job.url,
       linkType: 'employer',
@@ -391,6 +404,7 @@ async function recruitee(employer: EmployerRow): Promise<BoardFetchResult> {
       locations: [[offer.city, offer.country].filter(Boolean).join(', ')].filter(Boolean),
       workplaceType: offer.remote ? 'remote' : offer.hybrid ? 'hybrid' : null,
       isRemote: offer.remote ?? null,
+      descriptionHtml: offer.description ?? null,
       descriptionText: description,
       applyUrl: offer.careers_apply_url ?? offer.careers_url ?? `https://${employer.slug}.recruitee.com/o/${offer.id}`,
       linkType: 'employer',
@@ -417,6 +431,8 @@ interface SrPosting {
   refNumber?: string;
   location?: { city?: string; region?: string; country?: string; remote?: boolean };
   typeOfEmployment?: { label?: string };
+  department?: { label?: string } | string;
+  team?: { label?: string } | string;
 }
 
 async function smartrecruiters(employer: EmployerRow, known?: Set<string>): Promise<BoardFetchResult> {
@@ -443,12 +459,14 @@ async function smartrecruiters(employer: EmployerRow, known?: Set<string>): Prom
       continue;
     }
     let description = '';
+    let descriptionHtml: string | null = null;
     try {
       const detail = await fetchJson<{
         jobAd?: { sections?: Record<string, { text?: string }> };
       }>(`https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(employer.slug)}/postings/${posting.id}`);
       const sections = detail.jobAd?.sections ?? {};
-      description = stripHtml(Object.values(sections).map((s) => s?.text ?? '').join('\n'));
+      descriptionHtml = Object.values(sections).map((s) => s?.text ?? '').join('\n');
+      description = stripHtml(descriptionHtml);
     } catch {
       description = '';
     }
@@ -465,7 +483,11 @@ async function smartrecruiters(employer: EmployerRow, known?: Set<string>): Prom
       ].filter(Boolean),
       workplaceType: posting.location?.remote ? 'remote' : null,
       isRemote: posting.location?.remote ?? null,
+      descriptionHtml,
       descriptionText: description,
+      department: typeof posting.department === 'string' ? posting.department : posting.department?.label
+        ?? (typeof posting.team === 'string' ? posting.team : posting.team?.label)
+        ?? null,
       applyUrl: `https://jobs.smartrecruiters.com/${employer.slug}/${posting.id}`,
       linkType: 'employer',
       postedAt: isoDate(posting.releasedDate),
@@ -1714,6 +1736,8 @@ async function neogov(employer: EmployerRow, known?: Set<string>): Promise<Board
       company: employer.name,
       title: item.title,
       locations: item.location ? [item.location] : [],
+      department: item.department || null,
+      descriptionHtml: item.description || null,
       descriptionText: description || null,
       applyUrl: item.link,
       linkType: 'employer',
@@ -1802,6 +1826,7 @@ async function icims(employer: EmployerRow, known?: Set<string>): Promise<BoardF
       restrictions: icimsRestrictions(posting),
       workplaceType: remote ? 'remote' : null,
       isRemote: remote ? true : null,
+      descriptionHtml: posting.description ?? null,
       descriptionText: description || null,
       applyUrl,
       linkType: 'employer',
@@ -2019,6 +2044,9 @@ interface WorkdayJobPostingInfo {
   timeType?: string;
   remoteType?: string;
   externalUrl?: string;
+  department?: string;
+  jobFamily?: string;
+  jobProfile?: string;
 }
 
 type WorkdayDetailResult =
@@ -2239,6 +2267,7 @@ function workdayRawJob(
     isRemote: /remote/i.test(`${info?.remoteType ?? ''} ${posting?.locationsText ?? ''}`) ? true : null,
     descriptionHtml: html,
     descriptionText: text,
+    department: info?.department ?? info?.jobFamily ?? info?.jobProfile ?? null,
     applyUrl: `https://${tenant}.${wd}.myworkdayjobs.com/${site}${path}`,
     linkType: 'employer',
     postedAt: posted.date,

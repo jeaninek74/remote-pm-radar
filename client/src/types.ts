@@ -49,6 +49,16 @@ export interface Job {
   bucket: Bucket;
   bucketReason: string | null;
   descriptionExcerpt: string;
+  applyDirect: boolean;
+  applyDirectEvidence: string | null;
+  contactName: string | null;
+  contactTitle: string | null;
+  contactEmail: string | null;
+  reportsTo: string | null;
+  department: string | null;
+  likelyManagerTitle: string | null;
+  likelyManagerBasis: 'posting' | 'inferred' | null;
+  contactRulesVersion: number | null;
   source: string;
   appStatus: string;
   notes: string | null;

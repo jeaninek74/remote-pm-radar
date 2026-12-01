@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Job } from '../types';
 import { caBadge, categoryLabel, dateLabel, dateTimeLabel, money, salaryLabel } from '../lib';
+import { HiringTeam } from './HiringTeam';
+import { OutreachNote } from './OutreachNote';
 
 interface Props {
   job: Job;
@@ -82,6 +84,9 @@ export function JobDrawer({ job, localAreaLabel, onClose, onUpdated, saveTrackin
             </a>
             <span className={`badge ${ca.cls}`}>{ca.label}</span>
             <span className="badge">{categoryLabel(job.category)}</span>
+            {job.applyDirect ? (
+              <span className="badge apply-direct" title={job.applyDirectEvidence ?? undefined}>Apply direct</span>
+            ) : null}
             {state === 'saving' ? <span className="save-state">Saving…</span> : null}
             {state === 'saved' ? <span className="save-state">Saved</span> : null}
             {state === 'error' ? <span className="save-state error">Save failed — retry</span> : null}
@@ -128,6 +133,14 @@ export function JobDrawer({ job, localAreaLabel, onClose, onUpdated, saveTrackin
               <Fact label="Black-owned verification" value={job.blackOwned} />
               <Fact label="Ownership source" value={job.ownershipSource ?? '—'} wide />
             </dl>
+          </div>
+
+          <div className="section">
+            <HiringTeam job={job} />
+          </div>
+
+          <div className="section">
+            <OutreachNote job={job} always />
           </div>
 
           <div className="section">

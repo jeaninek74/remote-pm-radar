@@ -751,6 +751,15 @@ table.plain tbody tr:hover { background: #fbf8ef; }
 .jobrow-track { display: flex; gap: 14px; margin-top: 8px; align-items: center; font-size: 13px; }
 .jobrow-track label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; user-select: none; }
 .jobrow-track input { width: 16px; height: 16px; cursor: pointer; accent-color: currentColor; }
+.jobrow-track input:disabled { cursor: not-allowed; opacity: 0.55; }
+.hiring-team { margin-top: 10px; font-size: 11.5px; line-height: 1.5; color: #6b6357; overflow-wrap: anywhere; }
+.hiring-team strong { display: block; margin-bottom: 2px; color: #4a433a; }
+.hiring-team a { color: #b4552d; text-decoration: none; }
+.hiring-team a:hover { text-decoration: underline; }
+.apply-direct { background: #f9e8d8; color: #8d451f; }
+.outreach-note { margin-top: 10px; }
+.outreach-note label { display: block; font-size: 11px; color: #6b6357; margin-bottom: 4px; }
+.outreach-note textarea { display: block; width: 100%; min-height: 110px; padding: 8px; resize: vertical; font: inherit; font-size: 11px; line-height: 1.45; color: #4a433a; background: #fbfaf7; border: 1px solid #e6dfd3; border-radius: 6px; }
 .apply-link { font-size: 12.8px; font-weight: 600; color: #b4552d; text-decoration: none; }
 .apply-link:hover { text-decoration: underline; }
 .detail-link { border: none; background: none; padding: 0; font-size: 12.5px; color: #6b6357; cursor: pointer; text-decoration: underline; }
