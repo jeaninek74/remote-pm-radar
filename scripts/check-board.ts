@@ -14,8 +14,8 @@ import { fetchBoard } from '../server/engine/sources';
 import { evaluateLocation } from '../server/engine/location';
 import { classifyCategory } from '../server/engine/category';
 import { extractContacts } from '../server/engine/contacts';
-import { PROJECT_RESPONSIBILITY } from '../server/engine/ingest';
-import { needsProjectEvidence } from '../server/engine/titles';
+import { evaluateRawDetailed, PROJECT_RESPONSIBILITY } from '../server/engine/ingest';
+import { needsProjectEvidence, titleFamily } from '../server/engine/titles';
 import type { EmployerRow } from '../server/engine/types';
 
 interface ContactSample {
@@ -131,6 +131,15 @@ async function main(): Promise<void> {
     for (const job of projectEvidenceJobs) {
       const passed = PROJECT_RESPONSIBILITY.test(job.descriptionText ?? '');
       console.log(`       variant ${job.title} | descriptionGate=${passed ? 'passed' : 'failed'} | descriptionLength=${job.descriptionText?.length ?? 0}`);
+    }
+    const procurementJobs = result.jobs.filter((job) => titleFamily(job.title) === 'Procurement / Supply Chain');
+    console.log(`       procurement/supply-chain titles=${procurementJobs.length}`);
+    for (const job of procurementJobs) {
+      const evaluation = evaluateRawDetailed(job, employer);
+      const bucket = evaluation.job?.bucket ?? 'excluded';
+      const bucketReason = evaluation.job ? evaluation.job.bucketReason : evaluation.reason;
+      const category = classifyCategory(job.title, job.descriptionText ?? '');
+      console.log(`       procurement ${job.title} | category=${category} | bucket=${bucket} | reason=${bucketReason}`);
     }
     const pmJobs = result.jobs.filter((job) => /\b(project|program|portfolio|pmo|operations manager)\b/i.test(job.title));
     console.log(`       PM jobs=${pmJobs.length}`);

@@ -1,4 +1,4 @@
-import { isPmTitle, isRoleTitle, needsProjectEvidence } from '../server/engine/titles';
+import { isPmTitle, isRoleTitle, needsProjectEvidence, titleFamilies, titleFamily } from '../server/engine/titles';
 import { MASTER_PROMPT_NONTECHNICAL_TITLES, MASTER_PROMPT_TECHNICAL_TITLES } from '../server/engine/roles/families/project-management';
 
 /** The master-prompt title lists live in the role family so they are also searched verbatim. */
@@ -19,6 +19,8 @@ const mustReject = [
   'Software Engineer', 'Registered Nurse', 'Account Executive', 'Data Scientist',
   'Product Manager', 'Office Manager', 'Account Manager', 'Sales Manager', 'Engineering Manager',
   'Customer Success Manager', 'General Manager', 'Quality Manager', 'Release Engineer', 'Medical Scheduler',
+  'Talent Acquisition Manager', 'Media Buyer', 'Customer Acquisition Manager', 'Assistant Buyer',
+  'Sourcer', 'Technical Sourcer', 'Mergers and Acquisitions Manager',
 ];
 const wrong = mustReject.filter((title) => isPmTitle(title));
 console.log(`correctly rejected: ${mustReject.length - wrong.length}/${mustReject.length}`);
@@ -39,6 +41,24 @@ if (missedProjectEvidenceTitles.length) console.log('  MISSED:', missedProjectEv
 console.log(`project-evidence titles gated: ${projectEvidenceTitles.length - ungatedProjectEvidenceTitles.length}/${projectEvidenceTitles.length}`);
 if (ungatedProjectEvidenceTitles.length) console.log('  NOT GATED:', ungatedProjectEvidenceTitles.join(' | '));
 console.log(`${seniorProjectManagerNeedsEvidence ? 'FAIL' : 'PASS'} Senior Project Manager does not require project evidence`);
+
+const procurementTitles = [
+  'Procurement Manager', 'Senior Procurement Specialist', 'Director of Procurement',
+  'Director, Global Procurement', 'Chief Procurement Officer', 'Purchasing Manager',
+  'Purchasing Agent', 'Buyer', 'Senior Buyer', 'Buyer II', 'Strategic Sourcing Manager',
+  'Sourcing Specialist', 'Category Manager', 'Contracts Manager', 'Contract Specialist',
+  'Contracts Administrator', 'Supply Chain Manager', 'Supply Chain Analyst', 'Vendor Manager',
+  'Vendor Management Specialist', 'Supplier Manager', 'Acquisition Specialist',
+];
+const missedProcurementTitles = procurementTitles.filter((title) => !isRoleTitle(title));
+const gatedProcurementTitles = procurementTitles.filter((title) => needsProjectEvidence(title));
+const procurementFamilyPresent = titleFamilies().includes('Procurement / Supply Chain');
+const projectFamilyRetained = titleFamily('Procurement Project Manager') === 'Project';
+console.log(`procurement/supply-chain titles recognised: ${procurementTitles.length - missedProcurementTitles.length}/${procurementTitles.length}`);
+if (missedProcurementTitles.length) console.log('  MISSED:', missedProcurementTitles.join(' | '));
+console.log(`${gatedProcurementTitles.length ? 'FAIL' : 'PASS'} procurement/supply-chain titles are not project-evidence gated`);
+console.log(`${procurementFamilyPresent ? 'PASS' : 'FAIL'} Procurement / Supply Chain title family is available`);
+console.log(`${projectFamilyRetained ? 'PASS' : 'FAIL'} project title family remains ahead of procurement for PM titles`);
 
 const mustAcceptOperations = [
   'Operations Manager', 'Senior Operations Manager', 'Business Operations Manager',
@@ -67,6 +87,7 @@ if (wrongOperations.length) console.log('  WRONGLY ACCEPTED:', wrongOperations.j
 
 if (misses.length || techMisses.length || wrong.length || missedProjectEvidenceTitles.length
   || ungatedProjectEvidenceTitles.length || seniorProjectManagerNeedsEvidence
-  || missedOperations.length || wrongOperations.length) {
+  || missedProcurementTitles.length || gatedProcurementTitles.length || !procurementFamilyPresent
+  || !projectFamilyRetained || missedOperations.length || wrongOperations.length) {
   throw new Error('Title checks failed');
 }

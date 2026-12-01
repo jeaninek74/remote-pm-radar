@@ -143,6 +143,18 @@ check('project title includes department in inferred manager title', extract({
   department: 'Project Controls',
 }).likelyManagerTitle === 'Director of Project Management (PMO), Project Controls');
 check('operations title infers operations leadership', extract({ title: 'Operations Manager' }).likelyManagerTitle === 'Director of Operations');
+check('senior buyer falls back to the Chief Procurement Officer', extract({
+  title: 'Senior Buyer',
+}).likelyManagerTitle === 'Chief Procurement Officer');
+check('procurement specialist infers procurement leadership', extract({
+  title: 'Procurement Specialist',
+}).likelyManagerTitle === 'Director of Procurement');
+check('supply chain manager infers supply chain leadership', extract({
+  title: 'Supply Chain Manager',
+}).likelyManagerTitle === 'Director of Supply Chain');
+check('procurement program manager keeps program leadership inference', extract({
+  title: 'Procurement Program Manager',
+}).likelyManagerTitle === 'Director of Program Management');
 check('delivery and implementation titles infer delivery leadership', extract({
   title: 'Implementation Manager',
 }).likelyManagerTitle === 'Director of Delivery');

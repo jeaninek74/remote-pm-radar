@@ -14,6 +14,8 @@ const RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer
 const OPERATIONS_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|supervisor|administrator|executive|vp|vice president|president)`;
 const OPERATIONS_TECHNICAL_PREFIX = String.raw`(?<!\b(?:it|network|security|cyber|cloud|data|database|devops|dev|technical|technology|systems?|infrastructure|platform|noc|soc|site reliability|data center|server|production support)\s+)`;
 const OPERATIONS_QUALIFIERS = String.raw`(?:[a-z][a-z-]*[\s,&/-]+){0,3}`;
+const PROCUREMENT_LEADS = String.raw`(?:procurement|purchasing|sourcing|strategic sourcing|supply chain|vendor|vendor management|supplier|supplier management|contracts?|contract management|category|commodity|acquisitions?)`;
+const PROCUREMENT_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|specialist|administrator|analyst|coordinator|supervisor|agent|executive|vp|vice president|partner|buyer|negotiator|consultant|professional)`;
 
 const SEARCH_LEADS = ['project', 'program', 'programme', 'portfolio', 'pmo', 'delivery', 'implementation', 'transformation', 'integration', 'deployment', 'onboarding', 'migration'];
 const SEARCH_RANKS = ['manager', 'management', 'director', 'lead', 'coordinator', 'consultant', 'specialist', 'officer', 'principal'];
@@ -33,6 +35,11 @@ const SEARCH_EXTRA = [
   'Release Manager', 'Construction Manager', 'Capital Projects Manager', 'Project Scheduler',
   'Planner Scheduler', 'Project Analyst', 'Program Analyst', 'Management Analyst', 'Clinical Trial Manager',
   'Study Manager', 'Grants Manager', 'Process Improvement Manager', 'Governance Manager',
+  'Procurement Manager', 'Procurement Director', 'Director of Procurement', 'Procurement Specialist',
+  'Procurement Analyst', 'Chief Procurement Officer', 'Purchasing Manager', 'Purchasing Agent', 'Buyer',
+  'Senior Buyer', 'Sourcing Manager', 'Strategic Sourcing Manager', 'Sourcing Specialist', 'Category Manager',
+  'Contracts Manager', 'Contract Specialist', 'Contracts Administrator', 'Supply Chain Manager',
+  'Supply Chain Director', 'Supply Chain Analyst', 'Vendor Manager', 'Vendor Management', 'Supplier Manager',
 ];
 
 /** The 86 nontechnical titles named in Jeanine's master prompt (§3). Every one is searched and recognised. */
@@ -135,6 +142,12 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\boperational excellence (?:manager|lead|director)\b/i,
     /\bstrategic initiatives (?:manager|lead|director)\b/i,
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
+    new RegExp(String.raw`\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
+    new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
+    /\bchief procurement officer\b/i,
+    /\bbuyer\b/i,
+    /\bpurchasing agent\b/i,
+    /\bpurchaser\b/i,
   ],
 
   projectEvidenceTitles: [
@@ -169,6 +182,10 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
   // Lending, trust and investment "portfolio managers" manage money, not projects.
   hardExclusions: [
     /\b(commercial|trust|loan|lending|credit|investment|wealth|asset|mortgage|real estate|client|insurance|equity|fixed income|fund) portfolio manager\b/i,
+    /\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital) acquisitions?\b/i,
+    /\bmergers?\s+and\s+acquisitions?\b/i,
+    /\b(?:media|space|ad|advertising|programmatic|home|time) buyer\b/i,
+    /\bmortgage\b.*\bbuyer\b|\bbuyer'?s agent\b/i,
   ],
 
   disqualifiedAllow: /\b(project manager|program manager|programme manager|project director|program director|pmo (?:manager|director|lead)|portfolio manager|project management)\b/i,
@@ -182,6 +199,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     { label: 'Transformation', patterns: [/transformation|change management/] },
     { label: 'Implementation / Delivery', patterns: [/implementation|deployment|integration|migration|onboarding|delivery/] },
     { label: 'Project', patterns: [/project/] },
+    { label: 'Procurement / Supply Chain', patterns: [/procure|purchas|sourcing|buyer|supply chain|vendor|supplier|contracts?\b|category manag|commodity/] },
   ],
   defaultTitleFamily: 'Project',
 

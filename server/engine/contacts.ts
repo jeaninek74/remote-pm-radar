@@ -248,12 +248,24 @@ function withDepartment(title: string, department: string | null): string {
 }
 
 function inferredManagerTitle(title: string, department: string | null, category: string): string {
+  const hasProjectManagementTitle = /\b(?:program(?:me)?|project|pmo|portfolio)\b/i.test(title);
+  const procurementTitle = !hasProjectManagementTitle
+    && /\b(?:supply chain|vendor|supplier|contracts?|procurement|purchasing|sourcing|buyer|purchaser|category|commodity)\b/i.test(title);
   if (/\b(?:senior|sr\.?|director|head|vice president|vp|chief|principal)\b/i.test(title)) {
+    if (!department && procurementTitle) return 'Chief Procurement Officer';
     return `Vice President of ${department ?? 'Operations'}`;
   }
   let inferred: string;
   if (/\b(?:technical|it|information technology)\b/i.test(title) && /\b(?:program|project|portfolio|pmo)\b/i.test(title)) {
     inferred = 'Director of Engineering Programs';
+  } else if (procurementTitle && /\bsupply chain\b/i.test(title)) {
+    inferred = 'Director of Supply Chain';
+  } else if (procurementTitle && /\b(?:vendor|supplier)\b/i.test(title)) {
+    inferred = 'Director of Vendor Management';
+  } else if (procurementTitle && /\bcontracts?\b/i.test(title)) {
+    inferred = 'Director of Contracts';
+  } else if (procurementTitle) {
+    inferred = 'Director of Procurement';
   } else if (/\boperations?\b/i.test(title)) {
     inferred = 'Director of Operations';
   } else if (/\b(?:delivery|implementation)\b/i.test(title)) {
