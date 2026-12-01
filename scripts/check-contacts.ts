@@ -105,6 +105,18 @@ check('recruitment fraud address and sentence are rejected', extract({
 check('direct-to-hiring-manager wording marks a direct application without an address', extract({
   description: 'Please apply directly to the hiring manager.',
 }).applyDirect);
+const questionsEmail = extract({ description: 'Questions? Email careers@acme.com.' });
+check('questions-only email does not establish direct application but remains a contact email', !questionsEmail.applyDirect
+  && questionsEmail.contactEmail === 'careers@acme.com');
+check('negated resume email is not direct application evidence', !extract({
+  description: 'Please do not email your resume to jane@acme.com; apply online.',
+}).applyDirect);
+check('sending a resume to a hiring address establishes direct application', extract({
+  description: 'Send your resume to jane@acme.com.',
+}).applyDirect);
+check('applying directly to the hiring manager with an email establishes direct application', extract({
+  description: 'Apply directly to the hiring manager at pmo@acme.com',
+}).applyDirect);
 
 check('program title infers program management', extract({ title: 'Program Manager' }).likelyManagerTitle === 'Director of Program Management');
 check('project title includes department in inferred manager title', extract({

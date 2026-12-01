@@ -30,8 +30,11 @@ interface EmailContext {
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const MAILTO_LINK = /<a\b[^>]*\bhref\s*=\s*["']mailto:([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-const APPLY_WORDING = /\b(?:resume|cv|cover letter|apply|application|submit|send|interested candidates|contact)\b/i;
+const APPLY_WORDING = /\b(?:resume|cv|cover letter|apply|application|submit|send|interested candidates)\b/i;
 const APPLY_DIRECT_WORDING = /\bapply\s+directly\s+to\s+(?:(?:the|our)\s+)?(?:hiring manager|hiring team)\b|\bemail\s+(?:(?:the|our)\s+)?(?:hiring manager|hiring team)\b|\bsend\s+(?:your\s+)?resume(?:\s+directly)?\s+to\b|\bcontact\s+(?:(?:the|our)\s+)?(?:hiring manager|hiring team)\b/i;
+const APPLICATION_ACTION_WORDING = /\b(?:resume|cv|cover letter|apply|application|submit)\b/i;
+const NEGATED_APPLICATION_WORDING = /\b(?:do not|don't|please do not|never|not)\b[^.]{0,40}\b(?:email|send|submit|apply|contact)\b/i;
+const QUESTIONS_WORDING = /\bquestions?\b/i;
 const NON_HIRING_LOCAL_PART = /(?:accommodat|disabilit|privacy|gdpr|benefits?|payroll|noreply|no[-_]?reply|donotreply|fraud|scam|verify|compliance|ethics|security|support|help|(?:^|[._+-])(?:ada|eeo)(?:$|[._+-])|equal.?opportunity)/i;
 const NON_HIRING_SENTENCE = /\b(?:accommodat\w*|reasonable adjustments?|disabilit\w*|ada|eeo|equal opportunity|privacy|gdpr|benefits?|payroll|fraud|scam|recruitment scams?)\b/i;
 const ROLE_NOUN = /\b(?:director|manager|vp|vice president|head|chief|officer|lead|supervisor|executive|president|partner|principal|superintendent|administrator|dean|recruiter)\b/i;
@@ -129,6 +132,11 @@ function emailIsNonHiring(email: string, sentence: string): boolean {
   if (NON_HIRING_LOCAL_PART.test(localPart) || NON_HIRING_SENTENCE.test(sentence)) return true;
   return /^info(?:[._+-]|$)/i.test(localPart)
     && !/\b(?:resume|cv|cover letter|apply|application|submit|send)\b/i.test(sentence);
+}
+
+function sentenceBlocksDirectApplication(sentence: string): boolean {
+  return NEGATED_APPLICATION_WORDING.test(sentence)
+    || (QUESTIONS_WORDING.test(sentence) && !APPLICATION_ACTION_WORDING.test(sentence));
 }
 
 function truncateEvidence(sentence: string): string {
@@ -263,8 +271,11 @@ export function extractContacts(input: ContactInput): JobContacts {
   const validEmails = emailCandidates.filter(({ email, sentence }) => !emailIsNonHiring(email, sentence));
   const bestEmailContext = validEmails.find(({ sentence }) => APPLY_WORDING.test(sentence)) ?? validEmails[0] ?? null;
   const sentenceForDirectPhrase = text.split(/(?<=[.!?;\n])\s*/)
-    .find((sentence) => APPLY_DIRECT_WORDING.test(sentence) && !NON_HIRING_SENTENCE.test(sentence)) ?? null;
-  const directEmailContext = validEmails.find(({ sentence }) => APPLY_WORDING.test(sentence)) ?? null;
+    .find((sentence) => APPLY_DIRECT_WORDING.test(sentence)
+      && !NON_HIRING_SENTENCE.test(sentence)
+      && !sentenceBlocksDirectApplication(sentence)) ?? null;
+  const directEmailContext = validEmails.find(({ sentence }) => APPLY_WORDING.test(sentence)
+    && !sentenceBlocksDirectApplication(sentence)) ?? null;
   const applyDirectEvidence = directEmailContext?.sentence ?? sentenceForDirectPhrase;
   const contact = contactFromText(text, input.company);
   const reportsTo = reportsToFromText(text);
