@@ -14,7 +14,7 @@ const RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer
 const OPERATIONS_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|supervisor|administrator|executive|vp|vice president|president)`;
 const OPERATIONS_TECHNICAL_PREFIX = String.raw`(?<!\b(?:it|network|security|cyber|cloud|data|database|devops|dev|technical|technology|systems?|infrastructure|platform|noc|soc|site reliability|data center|server|production support)\s+)`;
 const OPERATIONS_QUALIFIERS = String.raw`(?:[a-z][a-z-]*[\s,&/-]+){0,3}`;
-const PROCUREMENT_LEADS = String.raw`(?:procurement|purchasing|sourcing|strategic sourcing|supply chain|vendor|vendor management|supplier|supplier management|contracts?|contract management|category|commodity|acquisitions?)`;
+const PROCUREMENT_LEADS = String.raw`(?:procurement|purchasing|sourcing|strategic sourcing|supply chain|vendor|vendor management|supplier|supplier management|category|commodity)`;
 const PROCUREMENT_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|specialist|administrator|analyst|coordinator|supervisor|agent|executive|vp|vice president|partner|buyer|negotiator|consultant|professional)`;
 
 const SEARCH_LEADS = ['project', 'program', 'programme', 'portfolio', 'pmo', 'delivery', 'implementation', 'transformation', 'integration', 'deployment', 'onboarding', 'migration'];
@@ -142,12 +142,14 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\boperational excellence (?:manager|lead|director)\b/i,
     /\bstrategic initiatives (?:manager|lead|director)\b/i,
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
-    new RegExp(String.raw`\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
+    new RegExp(String.raw`(?<!\btalent\s+)\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
+    /(?<!\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital|and)\s+)\bacquisitions?\s+(?:program\s+)?(?:specialist|analyst|manager|officer|director|lead|professional)\b/i,
     new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
     /\bchief procurement officer\b/i,
-    /\bbuyer\b/i,
+    /(?<!\b(?:media|space|ad|advertising|programmatic|home|time)\s+)\bbuyer\b(?!'?s\s+agent)/i,
     /\bpurchasing agent\b/i,
     /\bpurchaser\b/i,
+    /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b/i,
   ],
 
   projectEvidenceTitles: [
@@ -182,10 +184,6 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
   // Lending, trust and investment "portfolio managers" manage money, not projects.
   hardExclusions: [
     /\b(commercial|trust|loan|lending|credit|investment|wealth|asset|mortgage|real estate|client|insurance|equity|fixed income|fund) portfolio manager\b/i,
-    /\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital) acquisitions?\b/i,
-    /\bmergers?\s+and\s+acquisitions?\b/i,
-    /\b(?:media|space|ad|advertising|programmatic|home|time) buyer\b/i,
-    /\bmortgage\b.*\bbuyer\b|\bbuyer'?s agent\b/i,
   ],
 
   disqualifiedAllow: /\b(project manager|program manager|programme manager|project director|program director|pmo (?:manager|director|lead)|portfolio manager|project management)\b/i,
