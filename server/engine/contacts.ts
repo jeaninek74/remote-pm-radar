@@ -61,6 +61,15 @@ function normalizeWhitespace(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+function normalizeDepartment(value: string | null | undefined): string | null {
+  const department = normalizeWhitespace(
+    (value ?? '')
+      .replace(/^\s*[A-Z]{0,3}\d{2,}[A-Z0-9]*\s*[-\u2013:|]?\s*/i, '')
+      .replace(/\s*\([A-Z]{0,3}\d{2,}[A-Z0-9]*\)\s*$/i, ''),
+  );
+  return department || null;
+}
+
 function lastBoundary(value: string): number {
   return Math.max(
     value.lastIndexOf('.'),
@@ -214,8 +223,7 @@ function reportsToFromText(text: string): string | null {
 function departmentFromText(text: string): string | null {
   const labeled = /\bdepartment\s*:\s*([^\n.;]+)/i.exec(text);
   const joinedTeam = /\bjoins?\s+our\s+([^.;\n]{1,100}?)\s+team\b/i.exec(text);
-  const value = normalizeWhitespace(labeled?.[1] ?? joinedTeam?.[1] ?? '');
-  return value || null;
+  return normalizeDepartment(labeled?.[1] ?? joinedTeam?.[1]);
 }
 
 function withDepartment(title: string, department: string | null): string {
@@ -260,7 +268,7 @@ export function extractContacts(input: ContactInput): JobContacts {
   const applyDirectEvidence = directEmailContext?.sentence ?? sentenceForDirectPhrase;
   const contact = contactFromText(text, input.company);
   const reportsTo = reportsToFromText(text);
-  const department = input.department?.trim() || departmentFromText(text);
+  const department = normalizeDepartment(input.department) ?? departmentFromText(text);
   const likelyManagerTitle = reportsTo ?? inferredManagerTitle(input.title, department, input.category);
 
   return {

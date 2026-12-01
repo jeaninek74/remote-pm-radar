@@ -71,6 +71,21 @@ check('department from the ATS takes priority over description', extract({
   department: 'Clinical Operations',
   description: 'Department: Finance',
 }).department === 'Clinical Operations');
+check('leading numeric department code is removed', extract({
+  department: '6425 Finance Operations',
+}).department === 'Finance Operations');
+check('leading department code preserves remaining punctuation and wording', extract({
+  department: '2315 Marketing - Marketing Operations',
+}).department === 'Marketing - Marketing Operations');
+check('plain department names remain unchanged', extract({
+  department: 'Finance',
+}).department === 'Finance');
+check('trailing parenthesized department code is removed', extract({
+  department: 'Finance Operations (6425)',
+}).department === 'Finance Operations');
+check('codes are also removed from description-derived departments', extract({
+  description: 'Department: 2315 Marketing - Marketing Operations',
+}).department === 'Marketing - Marketing Operations');
 check('department is extracted from a team sentence', extract({
   description: 'This role joins our Clinical Operations team to improve services.',
 }).department === 'Clinical Operations');
@@ -132,9 +147,10 @@ check('outreach note includes the direct-application subject and requisition', n
 check('outreach note greets by first name, references careers page and attached resume', note.includes('Hello Maria,')
   && note.includes("Acme Inc.'s careers page")
   && note.includes("I've attached my resume."));
-check('outreach note includes two match reasons, a 15-minute ask, and required sign-off', note.includes('portfolio planning and delivery')
-  && note.includes('cross-functional teams')
+check('outreach note formats real reasons, asks for 15 minutes, and has required sign-off', note.includes('program governance (portfolio planning and delivery)')
+  && note.includes('stakeholder alignment (cross-functional teams)')
   && note.includes('15-minute conversation')
+  && !note.includes('contributing to I')
   && note.endsWith('Best regards,\nJeanine Kendricks'));
 check('outreach note stays near 90–120 words', wordCount >= 90 && wordCount <= 120);
 
@@ -150,7 +166,24 @@ const inferredGreeting = buildOutreachNote({
   contactEmail: null,
 });
 check('outreach fallback greets the likely manager and uses category-based reasons', inferredGreeting.startsWith('Hello Director of Program Management,')
-  && inferredGreeting.includes('technical delivery and cross-functional priorities')
+  && inferredGreeting.includes('technical program delivery across engineering teams')
   && !inferredGreeting.includes('Subject:'));
+
+const limitedOverlapNote = buildOutreachNote({
+  title: 'Program Manager',
+  company: 'Acme',
+  requisitionId: null,
+  contactName: 'Alex Rivera',
+  likelyManagerTitle: 'Director of Program Management',
+  category: 'Technical',
+  matchReasons: ['Limited overlap with the engineering profile'],
+  applyDirect: false,
+  contactEmail: null,
+});
+check('limited-overlap reasons are omitted in favor of fallback and greet the contact by first name', limitedOverlapNote.startsWith('Hello Alex,')
+  && limitedOverlapNote.includes('technical program delivery across engineering teams')
+  && limitedOverlapNote.includes('cross-team coordination and on-time delivery')
+  && !limitedOverlapNote.includes('Limited overlap')
+  && !limitedOverlapNote.includes('contributing to I'));
 
 if (failures) throw new Error(`${failures} contact check(s) failed`);
