@@ -1,5 +1,6 @@
 import { buildOutreachNote } from '../client/src/outreach';
 import { extractContacts } from '../server/engine/contacts';
+import { unescapeHtml } from '../server/engine/sources';
 
 let failures = 0;
 
@@ -29,6 +30,12 @@ const mailto = extract({
   descriptionHtml: '<p>Please send your resume to <a href="mailto:manager@acme.com">the hiring manager</a>.</p>',
 });
 check('mailto links are read with their surrounding sentence', mailto.contactEmail === 'manager@acme.com' && mailto.applyDirect);
+const escapedMailto = extract({
+  description: '',
+  descriptionHtml: unescapeHtml('&lt;p&gt;Please send your resume to &lt;a href=&quot;mailto:hrefonly@acme.com&quot;&gt;the hiring team&lt;/a&gt;.&lt;/p&gt;'),
+});
+check('escaped Greenhouse mailto href is decoded and extracted when its address is only in the href', escapedMailto.contactEmail === 'hrefonly@acme.com'
+  && escapedMailto.applyDirect);
 
 const accommodation = extract({
   description: 'For reasonable accommodations, contact disability@acme.com. To apply, email hiring@acme.com with your resume.',

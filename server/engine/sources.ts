@@ -51,7 +51,7 @@ import {
 const DIRECT_READER_PACE_MS = Number(process.env.DIRECT_READER_PACE_MS ?? 250);
 const BROWSER_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-function unescapeHtml(value: string): string {
+export function unescapeHtml(value: string): string {
   return value
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -139,7 +139,7 @@ async function greenhouse(employer: EmployerRow, known?: Set<string>): Promise<B
       title: job.title,
       locations: [job.location?.name ?? ''].filter(Boolean),
       workplaceType,
-      descriptionHtml: rawContent || null,
+      descriptionHtml: rawContent ? unescapeHtml(rawContent) : null,
       descriptionText: description,
       department,
       applyUrl: job.absolute_url,
