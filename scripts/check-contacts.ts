@@ -73,6 +73,18 @@ const reportsTo = extract({
 check('reporting line retains the role title and basis', reportsTo.reportsTo === 'VP, Operations'
   && reportsTo.likelyManagerTitle === 'VP, Operations'
   && reportsTo.likelyManagerBasis === 'posting');
+check('reporting line excludes the following role clause', extract({
+  description: 'Reporting to the Director of Commercial Project Management, the Project Manager will coordinate delivery.',
+}).reportsTo === 'Director of Commercial Project Management');
+check('reporting line strips an above-level suffix', extract({
+  description: 'Reports to the Technology Project Manager or above.',
+}).reportsTo === 'Technology Project Manager');
+check('comma-separated reporting titles remain intact', extract({
+  description: 'Reports to the Senior Consultant, Director, or AVP.',
+}).reportsTo === 'Senior Consultant, Director, or AVP');
+check('reporting line stops before a relative clause', extract({
+  description: 'Reports directly to the VP of Operations who oversees enterprise delivery.',
+}).reportsTo === 'VP of Operations');
 
 check('department from the ATS takes priority over description', extract({
   department: 'Clinical Operations',

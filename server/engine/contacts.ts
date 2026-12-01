@@ -1,6 +1,6 @@
 import { stripHtml } from './text';
 
-export const CONTACT_RULES_VERSION = 1;
+export const CONTACT_RULES_VERSION = 2;
 
 export interface JobContacts {
   applyDirect: boolean;
@@ -214,13 +214,21 @@ function contactFromText(text: string, company: string): { name: string; title: 
 function reportsToFromText(text: string): string | null {
   const pattern = /\b(?:reports?(?:\s+directly)?\s+to|reporting\s+to|under\s+the\s+direction\s+of)\s+(?:(?:the|our)\s+)?([^.!?;\n]+)/gi;
   for (const match of text.matchAll(pattern)) {
-    let title = normalizeWhitespace(match[1])
+    const captured = normalizeWhitespace(match[1]);
+    const commaClause = [...captured.matchAll(/,\s+(?:the|this|that|you|we|our|a|an|who|which|and|with|where|in|on|as|for|to|will)\b/gi)]
+      .find((candidate) => !/^[A-Z]/.test(/,\s+(\S+)/.exec(candidate[0])?.[1] ?? ''));
+    const otherClause = /\s+(?:who|which|that|will|is|to help|to drive)\b/i.exec(captured);
+    const cutAt = [commaClause?.index, otherClause?.index]
+      .filter((index): index is number => index !== undefined)
+      .reduce<number | undefined>((earliest, index) => earliest === undefined ? index : Math.min(earliest, index), undefined);
+    let title = (cutAt === undefined ? captured : captured.slice(0, cutAt))
       .replace(/\b(?:you will|you are|you'll|who|and|to)\b[\s\S]*$/i, '')
       .trim()
       .split(/\s+/)
       .slice(0, 8)
       .join(' ')
       .replace(/[,:]+$/, '')
+      .replace(/\s+or\s+(?:above|higher|equivalent|designee)$/i, '')
       .trim();
     title = title.replace(/^(?:the|our)\s+/i, '');
     if (ROLE_NOUN.test(title)) return title;
