@@ -144,7 +144,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
     new RegExp(String.raw`(?<!\btalent\s+)\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
     /(?<!\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital|and)\s+)\bacquisitions?\s+(?:program\s+)?(?:specialist|analyst|manager|officer|director|lead|professional)\b/i,
-    new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
+    new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)(?<!\btalent\s+)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
     /\bchief procurement officer\b/i,
     /(?<!\b(?:media|space|ad|advertising|programmatic|home|time)\s+)\bbuyer\b(?!'?s\s+agent)/i,
     /\bpurchasing agent\b/i,

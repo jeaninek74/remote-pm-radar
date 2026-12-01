@@ -22,7 +22,7 @@ const mustReject = [
   'Talent Acquisition Manager', 'Media Buyer', 'Customer Acquisition Manager', 'Assistant Buyer',
   'Sourcer', 'Technical Sourcer', 'Mergers and Acquisitions Manager', "Buyer's Agent",
   'Talent Sourcing Specialist', 'Contract Data Analyst', 'Contract Business Analyst',
-  'Contract Marketing Coordinator',
+  'Contract Marketing Coordinator', 'Director of Talent Sourcing', 'Manager, Talent Sourcing',
 ];
 const wrong = mustReject.filter((title) => isPmTitle(title));
 console.log(`correctly rejected: ${mustReject.length - wrong.length}/${mustReject.length}`);
@@ -52,7 +52,7 @@ const procurementTitles = [
   'Contracts Administrator', 'Supply Chain Manager', 'Supply Chain Analyst', 'Vendor Manager',
   'Vendor Management Specialist', 'Supplier Manager', 'Acquisition Specialist',
   'Mergers and Acquisitions Integration Manager', 'Customer Acquisition Program Manager',
-  'Media Buyer Program Manager', 'Contract Management Specialist',
+  'Media Buyer Program Manager', 'Contract Management Specialist', 'Director of Strategic Sourcing',
 ];
 const missedProcurementTitles = procurementTitles.filter((title) => !isRoleTitle(title));
 const gatedProcurementTitles = procurementTitles.filter((title) => needsProjectEvidence(title));
