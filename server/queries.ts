@@ -42,6 +42,16 @@ export interface JobRow {
   bucket: string;
   bucketReason: string | null;
   descriptionExcerpt: string;
+  applyDirect: boolean;
+  applyDirectEvidence: string | null;
+  contactName: string | null;
+  contactTitle: string | null;
+  contactEmail: string | null;
+  reportsTo: string | null;
+  department: string | null;
+  likelyManagerTitle: string | null;
+  likelyManagerBasis: 'posting' | 'inferred' | null;
+  contactRulesVersion: number | null;
   source: string;
   appStatus: string;
   notes: string | null;
@@ -64,7 +74,11 @@ interface JobRecord {
   apply_url: string; link_type: string; link_status: string | null; link_verified_at: string | null;
   requisition_id: string | null; posted_at: string | null; posted_confidence: string | null;
   first_seen_at: string; last_verified_at: string | null; bucket: string; bucket_reason: string | null;
-  description_excerpt: string | null; source: string | null; app_status: string;
+  description_excerpt: string | null; apply_direct: boolean; apply_direct_evidence: string | null;
+  contact_name: string | null; contact_title: string | null; contact_email: string | null;
+  reports_to: string | null; department: string | null; likely_manager_title: string | null;
+  likely_manager_basis: 'posting' | 'inferred' | null; contact_rules_version: number | null;
+  source: string | null; app_status: string;
   notes: string | null; interview_at: string | null; recruiter_notes: string | null;
   applied_at: string | null; follow_up_at: string | null;
 }
@@ -110,6 +124,16 @@ function mapJob(row: JobRecord): JobRow {
     bucket: row.bucket,
     bucketReason: row.bucket_reason,
     descriptionExcerpt: row.description_excerpt ?? '',
+    applyDirect: row.apply_direct,
+    applyDirectEvidence: row.apply_direct_evidence,
+    contactName: row.contact_name,
+    contactTitle: row.contact_title,
+    contactEmail: row.contact_email,
+    reportsTo: row.reports_to,
+    department: row.department,
+    likelyManagerTitle: row.likely_manager_title,
+    likelyManagerBasis: row.likely_manager_basis,
+    contactRulesVersion: row.contact_rules_version,
     source: row.source ?? '',
     appStatus: row.app_status,
     notes: row.notes,
@@ -127,7 +151,10 @@ const JOB_COLUMNS = `
   urgency, urgency_evidence, black_owned_verification, ownership_source, apply_url, link_type,
   link_status, link_verified_at::text, requisition_id, posted_at::text, posted_confidence,
   to_char(first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS first_seen_at,
-  last_verified_at::text, bucket, bucket_reason, description_excerpt, source,
+  last_verified_at::text, bucket, bucket_reason, description_excerpt,
+  apply_direct, apply_direct_evidence, contact_name, contact_title, contact_email,
+  reports_to, department, likely_manager_title, likely_manager_basis, contact_rules_version,
+  source,
   app_status, notes, interview_at::text, recruiter_notes, applied_at::text, follow_up_at::text
 `;
 

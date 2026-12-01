@@ -10,6 +10,7 @@ import { fetchBoard, parseWorkdayUrl } from './sources';
 import { evaluateLocation, LOCATION_RULES_VERSION } from './location';
 import { matchLocalArea } from './local-area';
 import { classifyCategory } from './category';
+import { CONTACT_RULES_VERSION, extractContacts } from './contacts';
 import { classifySalary } from './salary';
 import { scoreJob } from './match';
 import { detectUrgency } from './urgency';
@@ -458,6 +459,14 @@ export function evaluateRawDetailed(
   }
 
   const category = classifyCategory(raw.title, description, ACTIVE_ROLE_FAMILY);
+  const contacts = extractContacts({
+    title: raw.title,
+    company: raw.company,
+    description: raw.descriptionText ?? '',
+    descriptionHtml: raw.descriptionHtml,
+    department: raw.department,
+    category,
+  });
   const match = scoreJob({
     title: raw.title,
     description,
@@ -576,6 +585,8 @@ export function evaluateRawDetailed(
       bucket,
       bucketReason: reason,
       descriptionExcerpt: truncate(description, 900),
+      ...contacts,
+      contactRulesVersion: CONTACT_RULES_VERSION,
       source: raw.source,
       remoteLabel: remoteStatus,
     },
@@ -605,10 +616,13 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
         match_score, best_resume, match_reasons, gaps, urgency, urgency_evidence,
         black_owned_verification, ownership_source, apply_url, link_type, requisition_id,
         posted_at, posted_source, posted_confidence, last_verified_at,
-        bucket, bucket_reason, description_excerpt, source, location_rules_version
+        bucket, bucket_reason, description_excerpt, source, location_rules_version,
+        apply_direct, apply_direct_evidence, contact_name, contact_title, contact_email,
+        reports_to, department, likely_manager_title, likely_manager_basis, contact_rules_version
      ) VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-        $21::jsonb,$22::jsonb,$23,$24,$25,$26,$27,$28,$29,$30::date,$31,$32,now(),$33,$34,$35,$36,$37
+        $21::jsonb,$22::jsonb,$23,$24,$25,$26,$27,$28,$29,$30::date,$31,$32,now(),$33,$34,$35,$36,$37,
+        $38,$39,$40,$41,$42,$43,$44,$45,$46,$47
      )
      ON CONFLICT (job_key) DO UPDATE SET
         company = EXCLUDED.company,
@@ -649,6 +663,16 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
         bucket_reason = EXCLUDED.bucket_reason,
         location_rules_version = EXCLUDED.location_rules_version,
         description_excerpt = EXCLUDED.description_excerpt,
+        apply_direct = EXCLUDED.apply_direct,
+        apply_direct_evidence = EXCLUDED.apply_direct_evidence,
+        contact_name = EXCLUDED.contact_name,
+        contact_title = EXCLUDED.contact_title,
+        contact_email = EXCLUDED.contact_email,
+        reports_to = EXCLUDED.reports_to,
+        department = EXCLUDED.department,
+        likely_manager_title = EXCLUDED.likely_manager_title,
+        likely_manager_basis = EXCLUDED.likely_manager_basis,
+        contact_rules_version = EXCLUDED.contact_rules_version,
         employer_id = COALESCE(EXCLUDED.employer_id, jobs.employer_id),
         updated_at = now()
      RETURNING id, (xmax = 0) AS inserted, bucket, duplicate_of`,
@@ -660,7 +684,9 @@ async function upsertJob(ev: EvaluatedJob): Promise<UpsertOutcome> {
       ev.blackOwnedVerification, ev.ownershipSource, ev.applyUrl, ev.linkType, ev.requisitionId,
       ev.postedAt, ev.postedSource, ev.postedConfidence,
       ev.bucket, ev.bucketReason, ev.descriptionExcerpt, ev.source,
-      LOCATION_RULES_VERSION,
+      LOCATION_RULES_VERSION, ev.applyDirect, ev.applyDirectEvidence, ev.contactName, ev.contactTitle,
+      ev.contactEmail, ev.reportsTo, ev.department, ev.likelyManagerTitle, ev.likelyManagerBasis,
+      ev.contactRulesVersion,
     ],
   );
   const inserted = rows[0];
@@ -1371,6 +1397,10 @@ async function executeRun(
               AND COALESCE(location_rules_version, 0) < $2
             )
             AND NOT (
+              bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
+              AND COALESCE(contact_rules_version, 0) < $3
+            )
+            AND NOT (
               bucket = 'queue' AND posted_confidence = 'inferred' AND source LIKE 'adp-myjobs:%'
             )
             AND NOT (
@@ -1384,7 +1414,7 @@ async function executeRun(
                 OR COALESCE(bucket_reason, '') LIKE 'No longer qualifies: Title says%'
               )
             )`,
-        [employer.id, LOCATION_RULES_VERSION],
+        [employer.id, LOCATION_RULES_VERSION, CONTACT_RULES_VERSION],
       );
       const known = new Set(knownRows.map((row) => row.job_key));
       const storedRows = parseWorkdayUrl(employer.careers_url)

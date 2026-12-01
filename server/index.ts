@@ -36,6 +36,7 @@ import {
 import { isBoardCandidatePayload, isHarvestAts, isNonEmployerBoard } from './engine/harvest';
 import { namesAgree } from './engine/resolve';
 import { registrableDomain } from './engine/registrable-domain';
+import { CONTACT_RULES_VERSION } from './engine/contacts';
 import {
   careersSlug,
   isCareersSitesPayload,
@@ -228,12 +229,19 @@ app.get('/api/browser-employers', requireBrowserIngestToken, async (_req, res, n
       job_keys: string[];
     }>(
       `SELECT e.id, e.name, e.slug, e.careers_url,
-              COALESCE(array_agg(j.job_key) FILTER (WHERE j.job_key IS NOT NULL), ARRAY[]::text[]) AS job_keys
+              COALESCE(array_agg(j.job_key) FILTER (
+                WHERE j.job_key IS NOT NULL
+                  AND NOT (
+                    j.bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
+                    AND COALESCE(j.contact_rules_version, 0) < $1
+                  )
+              ), ARRAY[]::text[]) AS job_keys
          FROM employers e
          LEFT JOIN jobs j ON j.employer_id = e.id
         WHERE e.active = TRUE AND e.ats = 'browser' AND e.careers_url IS NOT NULL
         GROUP BY e.id
         ORDER BY e.id`,
+      [CONTACT_RULES_VERSION],
     );
     res.json({ employers });
   } catch (err) {

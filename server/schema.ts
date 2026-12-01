@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS jobs (
   bucket TEXT NOT NULL DEFAULT 'queue',
   bucket_reason TEXT,
   description_excerpt TEXT,
+  apply_direct BOOLEAN NOT NULL DEFAULT FALSE,
+  apply_direct_evidence TEXT,
+  contact_name TEXT,
+  contact_title TEXT,
+  contact_email TEXT,
+  reports_to TEXT,
+  department TEXT,
+  likely_manager_title TEXT,
+  likely_manager_basis TEXT,
+  contact_rules_version INTEGER,
   source TEXT,
   app_status TEXT NOT NULL DEFAULT 'Not Applied',
   notes TEXT,
@@ -170,6 +180,16 @@ ALTER TABLE jobs ADD COLUMN IF NOT EXISTS source TEXT;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS link_status TEXT;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS duplicate_of INTEGER;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS location_rules_version INTEGER;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS apply_direct BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS apply_direct_evidence TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS contact_name TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS contact_title TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS contact_email TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS reports_to TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS department TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS likely_manager_title TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS likely_manager_basis TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS contact_rules_version INTEGER;
 CREATE INDEX IF NOT EXISTS jobs_bucket_idx ON jobs (bucket, match_score DESC);
 CREATE INDEX IF NOT EXISTS jobs_company_idx ON jobs (company);
 CREATE INDEX IF NOT EXISTS jobs_posted_idx ON jobs (posted_at DESC);

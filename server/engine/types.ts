@@ -23,6 +23,7 @@ export interface RawJob {
   restrictions?: string[] | null;
   descriptionHtml?: string | null;
   descriptionText?: string | null;
+  department?: string | null;
   applyUrl: string;
   linkType: 'employer' | 'job_board';
   postedAt?: string | null;
@@ -126,6 +127,16 @@ export interface EvaluatedJob {
   bucket: 'tab0' | 'tab1' | 'tab2' | 'local' | 'unsalaried' | 'queue' | 'archived' | 'excluded';
   bucketReason: string;
   descriptionExcerpt: string;
+  applyDirect: boolean;
+  applyDirectEvidence: string | null;
+  contactName: string | null;
+  contactTitle: string | null;
+  contactEmail: string | null;
+  reportsTo: string | null;
+  department: string | null;
+  likelyManagerTitle: string;
+  likelyManagerBasis: 'posting' | 'inferred';
+  contactRulesVersion: number;
   source: string;
   remoteLabel: string;
 }

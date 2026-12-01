@@ -185,7 +185,7 @@ export async function paylocity(employer: EmployerRow, known?: Set<string>): Pro
       source, ats: 'paylocity', board: guid, externalId: id, company: employer.name, title,
       locations: location ? [location] : [], workplaceType: isRemote ? 'remote' : null,
       isRemote: isRemote || null, descriptionHtml: String(detailHtml) || null,
-      descriptionText: descriptionText || null, applyUrl, linkType: 'employer',
+      descriptionText: descriptionText || null, department: row.HiringDepartment ?? null, applyUrl, linkType: 'employer',
       postedAt: isoDate(String(posting?.datePosted ?? row.PublishedDate ?? row.publishedDate ?? row.postedDate ?? '')),
       postedConfidence: isoDate(String(posting?.datePosted ?? row.PublishedDate ?? row.publishedDate ?? row.postedDate ?? '')) ? 'confirmed' : 'unknown',
       salary,

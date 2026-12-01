@@ -12,50 +12,73 @@
  */
 import { fetchBoard } from '../server/engine/sources';
 import { evaluateLocation } from '../server/engine/location';
-import type { Ats, EmployerRow } from '../server/engine/types';
+import { classifyCategory } from '../server/engine/category';
+import { extractContacts } from '../server/engine/contacts';
+import type { EmployerRow } from '../server/engine/types';
+
+interface ContactSample {
+  board: string;
+  title: string;
+  applyDirect: boolean;
+  applyDirectEvidence: string | null;
+  contactName: string | null;
+  contactTitle: string | null;
+  contactEmail: string | null;
+  reportsTo: string | null;
+  department: string | null;
+  likelyManagerTitle: string;
+  likelyManagerBasis: string;
+}
 
 function employerFor(spec: string, index: number): EmployerRow {
-  const [ats, ...rest] = spec.split(':');
+  const [atsName, ...rest] = spec.split(':');
   const target = rest.join(':');
-  const isWorkday = ats === 'workday';
-  const isIcims = ats === 'icims';
-  const isNewDirectAts = ['adp', 'adp-myjobs', 'bamboohr', 'paylocity', 'rippling', 'ukg', 'taleo', 'successfactors', 'neogov', 'phenom'].includes(ats);
+  const ats = atsName as EmployerRow['ats'];
+  const isManual = atsName === 'manual';
+  const isWorkday = atsName === 'workday';
+  const isIcims = atsName === 'icims';
+  const isNewDirectAts = ['adp', 'adp-myjobs', 'bamboohr', 'paylocity', 'rippling', 'ukg', 'taleo', 'successfactors', 'neogov', 'phenom'].includes(atsName);
   const boardTarget = target.split('|')[0];
   const icimsTarget = isIcims ? boardTarget : target;
-  const defaultName = ats === 'adp' ? 'ADP Workforce Now' : ats === 'adp-myjobs' ? 'ADP MyJobs'
-    : ats === 'bamboohr' ? 'BambooHR' : ats === 'paylocity' ? 'Paylocity' : ats === 'rippling' ? 'Rippling' : ats === 'oracle'
+  const defaultName = atsName === 'adp' ? 'ADP Workforce Now' : atsName === 'adp-myjobs' ? 'ADP MyJobs'
+    : atsName === 'bamboohr' ? 'BambooHR' : atsName === 'paylocity' ? 'Paylocity' : atsName === 'rippling' ? 'Rippling' : atsName === 'oracle'
     ? target.startsWith('egud.') ? 'AutoZone' : 'International Paper'
-    : ats === 'dayforce' ? 'Bristol Bay Native Corporation'
+    : atsName === 'dayforce' ? 'Bristol Bay Native Corporation'
       : isIcims ? target.split('|')[1] ?? icimsTarget.replace(/^careers-/i, '').split('.')[0]
-        : ats === 'neogov' ? target.split('|')[1] ?? boardTarget.split('/')[1] ?? target
+        : atsName === 'neogov' ? target.split('|')[1] ?? boardTarget.split('/')[1] ?? target
           : isNewDirectAts ? target.split('|')[1] ?? boardTarget.split('/')[0].split('.')[0] : target;
   const sourceName = target.split('|')[1] ?? defaultName;
   return {
     id: -(index + 1),
-    ats: ats as Ats,
-    slug: isWorkday ? target.replace(/^https?:\/\//, '') : isIcims || isNewDirectAts || target.includes('|') ? boardTarget : target,
-    name: isWorkday ? target.replace(/^https?:\/\/([^.]+).*/, '$1') : sourceName,
+    ats,
+    slug: isWorkday ? boardTarget.replace(/^https?:\/\//, '') : isIcims || isNewDirectAts || isManual || target.includes('|') ? boardTarget : target,
+    name: isWorkday ? target.split('|')[1] ?? boardTarget.replace(/^https?:\/\/([^.]+).*/, '$1') : sourceName,
     industry: null, company_size: null, hq_state: null,
-    careers_url: isWorkday ? target
-      : ats === 'bamboohr' ? `https://${boardTarget}.bamboohr.com/careers/list`
-      : ats === 'paylocity' ? `https://recruiting.paylocity.com/Recruiting/Jobs/All/${boardTarget}`
-          : ats === 'rippling' ? boardTarget.startsWith('ats.rippling.com/')
+    careers_url: isManual ? boardTarget
+      : isWorkday ? boardTarget
+      : atsName === 'bamboohr' ? `https://${boardTarget}.bamboohr.com/careers/list`
+      : atsName === 'paylocity' ? `https://recruiting.paylocity.com/Recruiting/Jobs/All/${boardTarget}`
+          : atsName === 'rippling' ? boardTarget.startsWith('ats.rippling.com/')
             ? `https://${boardTarget}/jobs`
             : `https://${boardTarget}.rippling-ats.com/jobs`
-            : ats === 'adp-myjobs' ? `https://myjobs.adp.com/${boardTarget}/cx` : null,
+            : atsName === 'adp-myjobs' ? `https://myjobs.adp.com/${boardTarget}/cx` : null,
     black_owned: false, ownership_status: 'Not researched', ownership_source: null,
     last_searched_at: null, last_resolve_at: null, active: true,
   };
 }
 
 async function main(): Promise<void> {
-  const specs = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const contactsMode = args.includes('--contacts');
+  const specs = args.filter((arg) => arg !== '--contacts');
   if (!specs.length) {
-    console.error('usage: npx tsx scripts/check-board.ts <ats>:<slug|url> [...]');
+    console.error('usage: npx tsx scripts/check-board.ts [--contacts] <ats>:<slug|url> [...]');
     process.exitCode = 2;
     return;
   }
   let hardFailures = 0;
+  const contactSamples: ContactSample[] = [];
+  const contactCounts = { jobs: 0, applyDirect: 0, contactEmail: 0, contactName: 0, reportsTo: 0 };
   for (const [index, spec] of specs.entries()) {
     const employer = employerFor(spec, index);
     const isNewDirectAts = ['adp', 'adp-myjobs', 'bamboohr', 'paylocity', 'rippling', 'ukg', 'taleo', 'successfactors', 'neogov'].includes(employer.ats);
@@ -65,6 +88,34 @@ async function main(): Promise<void> {
     if (!result.ok) {
       if (!result.retryable) hardFailures += 1;
       console.log(`FAIL ${spec}  ${result.error}${result.retryable ? '  (retryable: not counted against the board)' : ''}  ${seconds}s`);
+      continue;
+    }
+    if (contactsMode) {
+      const extracted = result.jobs.map((job): ContactSample => {
+        const contacts = extractContacts({
+          title: job.title,
+          company: job.company,
+          description: job.descriptionText ?? '',
+          descriptionHtml: job.descriptionHtml,
+          department: job.department,
+          category: classifyCategory(job.title, job.descriptionText ?? ''),
+        });
+        return { board: spec, title: job.title, ...contacts };
+      });
+      contactCounts.jobs += extracted.length;
+      contactCounts.applyDirect += extracted.filter((sample) => sample.applyDirect).length;
+      contactCounts.contactEmail += extracted.filter((sample) => sample.contactEmail).length;
+      contactCounts.contactName += extracted.filter((sample) => sample.contactName).length;
+      contactCounts.reportsTo += extracted.filter((sample) => sample.reportsTo).length;
+      contactSamples.push(...extracted);
+      console.log(
+        `ok   ${spec}  listed=${result.totalListed} uniqueRead=${result.uniqueRead ?? result.jobs.length} ` +
+        `descriptions=${result.jobs.filter((job) => job.descriptionText?.trim()).length} ` +
+        `applyDirect=${extracted.filter((sample) => sample.applyDirect).length} ` +
+        `contactEmail=${extracted.filter((sample) => sample.contactEmail).length} ` +
+        `contactName=${extracted.filter((sample) => sample.contactName).length} ` +
+        `reportsTo=${extracted.filter((sample) => sample.reportsTo).length} truncated=${result.truncated === true}`,
+      );
       continue;
     }
     const withSalary = result.jobs.filter((job) => job.salary?.min).length;
@@ -132,6 +183,28 @@ async function main(): Promise<void> {
       } else {
         console.log(`       ${job.title} | ${job.locations.join('; ').slice(0, 50)} | ${job.postedAt ?? 'no date'} | ${job.applyUrl}`);
       }
+    }
+  }
+  if (contactsMode) {
+    console.log(
+      `TOTAL jobs=${contactCounts.jobs} applyDirect=${contactCounts.applyDirect} ` +
+      `contactEmail=${contactCounts.contactEmail} contactName=${contactCounts.contactName} reportsTo=${contactCounts.reportsTo}`,
+    );
+    const withContacts = contactSamples.filter((sample) => sample.applyDirect || sample.contactEmail || sample.contactName || sample.reportsTo);
+    const samples = [...withContacts, ...contactSamples.filter((sample) => !withContacts.includes(sample))].slice(0, 10);
+    console.log('SAMPLES board | title | applyDirect | contactName | contactTitle | contactEmail | reportsTo | department | likelyManager');
+    for (const sample of samples) {
+      console.log([
+        sample.board,
+        sample.title,
+        String(sample.applyDirect),
+        sample.contactName ?? '',
+        sample.contactTitle ?? '',
+        sample.contactEmail ?? '',
+        sample.reportsTo ?? '',
+        sample.department ?? '',
+        `${sample.likelyManagerTitle} (${sample.likelyManagerBasis})`,
+      ].join(' | '));
     }
   }
   if (hardFailures) process.exitCode = 1;
