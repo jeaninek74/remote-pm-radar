@@ -14,7 +14,7 @@ import { CONTACT_RULES_VERSION, extractContacts } from './contacts';
 import { classifySalary } from './salary';
 import { scoreJob } from './match';
 import { detectUrgency } from './urgency';
-import { isOwnershipWatchTitle, isRoleTitle } from './titles';
+import { isOwnershipWatchTitle, isRoleTitle, needsProjectEvidence } from './titles';
 import { ACTIVE_ROLE_FAMILY } from './roles/active';
 import { companyKey, daysBetween, norm, slugify, truncate } from './text';
 import { checkLink, fetchJson, mapLimit } from './http';
@@ -350,7 +350,7 @@ function standardiseOwnership(status: string): string {
  * could still act on land in the verification queue instead of the tabs.
  */
 /** A verb of ownership within a clause of the noun: "lead cross-functional projects", "manage the program budget". */
-const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
+export const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
 const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/gi;
 const NEGATED_REMOTE_STATEMENT = /\b(?:not|isn't|is\s+not|non|never|no\s+longer)\b(?:\W+\w+){0,3}\W*$/i;
 const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i;
@@ -411,6 +411,10 @@ export function evaluateRawDetailed(
         reason: 'Black-owned watchlist title lacks project or program responsibilities in the description.',
       };
     }
+  }
+
+  if (needsProjectEvidence(raw.title) && !PROJECT_RESPONSIBILITY.test(description)) {
+    return { job: null, reason: 'Title needs project or program responsibilities in the description.' };
   }
 
   const loc = evaluateLocation({

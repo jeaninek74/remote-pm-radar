@@ -24,10 +24,15 @@ const SEARCH_EXTRA = [
   'operations manager', 'director of operations', 'operations director', 'head of operations',
   'business operations', 'strategy and operations', 'clinical operations manager',
   'healthcare operations manager', 'marketing operations manager',
-  'strategic initiatives', 'continuous improvement', 'scrum master', 'agile delivery', 'release manager',
-  'engagement manager', 'customer implementation', 'clinical program manager', 'construction project manager',
+  'strategic initiatives', 'continuous improvement', 'agile delivery',
+  'customer implementation', 'clinical program manager', 'construction project manager',
   'capital projects', 'infrastructure program manager', 'epic project manager', 'erp project manager',
   'workday project manager', 'salesforce project manager', 'digital transformation', 'business transformation',
+  'Engagement Manager', 'Initiative Lead', 'Launch Manager', 'Rollout Manager', 'Transition Manager',
+  'Workstream Lead', 'Project Executive', 'Scrum Master', 'Agile Coach', 'Release Train Engineer',
+  'Release Manager', 'Construction Manager', 'Capital Projects Manager', 'Project Scheduler',
+  'Planner Scheduler', 'Project Analyst', 'Program Analyst', 'Management Analyst', 'Clinical Trial Manager',
+  'Study Manager', 'Grants Manager', 'Process Improvement Manager', 'Governance Manager',
 ];
 
 /** The 86 nontechnical titles named in Jeanine's master prompt (§3). Every one is searched and recognised. */
@@ -130,6 +135,29 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\boperational excellence (?:manager|lead|director)\b/i,
     /\bstrategic initiatives (?:manager|lead|director)\b/i,
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
+  ],
+
+  projectEvidenceTitles: [
+    /\bengagement (?:manager|lead|leader|director)\b/i,
+    /\binitiatives? (?:lead|leader|manager|director)\b/i,
+    /\b(?:launch|rollout|roll-out|transition) (?:manager|lead|leader|director)\b/i,
+    /\bwork ?stream (?:lead|leader|manager)\b/i,
+    /\bproject executive\b/i,
+    /\bscrum master\b/i,
+    /\bagile (?:coach|delivery (?:manager|lead))\b/i,
+    /\brelease train engineer\b/i,
+    /\brelease (?:manager|lead)\b/i,
+    /\bconstruction manager\b/i,
+    /\bcapital (?:projects?|improvements?) (?:manager|director|lead)\b/i,
+    /\bproject scheduler\b/i,
+    /\bplanner\s*[\/&-]?\s*scheduler\b/i,
+    /\b(?:project|program|programme) analyst\b/i,
+    /\bmanagement analyst\b/i,
+    /\bclinical (?:trial|study|research) manager\b/i,
+    /\bstudy manager\b/i,
+    /\bgrants? manager\b/i,
+    /\bprocess improvement (?:manager|lead|director)\b/i,
+    /\bgovernance manager\b/i,
   ],
 
   disqualifiers: [

@@ -1,4 +1,4 @@
-import { isPmTitle } from '../server/engine/titles';
+import { isPmTitle, isRoleTitle, needsProjectEvidence } from '../server/engine/titles';
 import { MASTER_PROMPT_NONTECHNICAL_TITLES, MASTER_PROMPT_TECHNICAL_TITLES } from '../server/engine/roles/families/project-management';
 
 /** The master-prompt title lists live in the role family so they are also searched verbatim. */
@@ -18,10 +18,27 @@ if (techMisses.length) console.log('  MISSED:', techMisses.join(' | '));
 const mustReject = [
   'Software Engineer', 'Registered Nurse', 'Account Executive', 'Data Scientist',
   'Product Manager', 'Office Manager', 'Account Manager', 'Sales Manager', 'Engineering Manager',
+  'Customer Success Manager', 'General Manager', 'Quality Manager', 'Release Engineer', 'Medical Scheduler',
 ];
 const wrong = mustReject.filter((title) => isPmTitle(title));
 console.log(`correctly rejected: ${mustReject.length - wrong.length}/${mustReject.length}`);
 if (wrong.length) console.log('  WRONGLY ACCEPTED:', wrong.join(' | '));
+
+const projectEvidenceTitles = [
+  'Engagement Manager', 'Initiative Lead', 'Launch Manager', 'Rollout Manager', 'Transition Manager',
+  'Workstream Lead', 'Project Executive', 'Scrum Master', 'Agile Coach', 'Release Train Engineer',
+  'Release Manager', 'Construction Manager', 'Capital Projects Manager', 'Project Scheduler',
+  'Planner Scheduler', 'Project Analyst', 'Program Analyst', 'Management Analyst', 'Clinical Trial Manager',
+  'Study Manager', 'Grants Manager', 'Process Improvement Manager', 'Governance Manager',
+];
+const missedProjectEvidenceTitles = projectEvidenceTitles.filter((title) => !isRoleTitle(title));
+const ungatedProjectEvidenceTitles = projectEvidenceTitles.filter((title) => !needsProjectEvidence(title));
+const seniorProjectManagerNeedsEvidence = needsProjectEvidence('Senior Project Manager');
+console.log(`project-evidence titles recognised: ${projectEvidenceTitles.length - missedProjectEvidenceTitles.length}/${projectEvidenceTitles.length}`);
+if (missedProjectEvidenceTitles.length) console.log('  MISSED:', missedProjectEvidenceTitles.join(' | '));
+console.log(`project-evidence titles gated: ${projectEvidenceTitles.length - ungatedProjectEvidenceTitles.length}/${projectEvidenceTitles.length}`);
+if (ungatedProjectEvidenceTitles.length) console.log('  NOT GATED:', ungatedProjectEvidenceTitles.join(' | '));
+console.log(`${seniorProjectManagerNeedsEvidence ? 'FAIL' : 'PASS'} Senior Project Manager does not require project evidence`);
 
 const mustAcceptOperations = [
   'Operations Manager', 'Senior Operations Manager', 'Business Operations Manager',
@@ -47,3 +64,9 @@ const mustRejectOperations = [
 const wrongOperations = mustRejectOperations.filter((title) => isPmTitle(title));
 console.log(`technical and junior operations titles rejected: ${mustRejectOperations.length - wrongOperations.length}/${mustRejectOperations.length}`);
 if (wrongOperations.length) console.log('  WRONGLY ACCEPTED:', wrongOperations.join(' | '));
+
+if (misses.length || techMisses.length || wrong.length || missedProjectEvidenceTitles.length
+  || ungatedProjectEvidenceTitles.length || seniorProjectManagerNeedsEvidence
+  || missedOperations.length || wrongOperations.length) {
+  throw new Error('Title checks failed');
+}

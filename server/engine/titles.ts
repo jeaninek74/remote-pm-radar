@@ -37,13 +37,22 @@ export function isRoleTitle(
   if (!title || title.length > MAX_TITLE_LENGTH) return false;
   if (family.hardExclusions?.some((re) => re.test(title))) return false;
   const watched = isOwnershipWatchTitle(title, employer);
-  if (!watched && !family.titlePatterns.some((re) => re.test(title))) return false;
+  const matchesFamilyTitle = family.titlePatterns.some((re) => re.test(title))
+    || (family.projectEvidenceTitles ?? []).some((re) => re.test(title));
+  if (!watched && !matchesFamilyTitle) return false;
 
   // A disqualified adjacent title only passes when it also names the target role.
   if (family.disqualifiers.some((re) => re.test(title))) {
     return family.disqualifiedAllow ? family.disqualifiedAllow.test(title) : false;
   }
   return true;
+}
+
+/** True when a title only qualifies if its description shows project/program work. */
+export function needsProjectEvidence(rawTitle: string, family: RoleFamily = ACTIVE_ROLE_FAMILY): boolean {
+  const title = (rawTitle ?? '').trim();
+  return (family.projectEvidenceTitles ?? []).some((re) => re.test(title))
+    && !family.titlePatterns.some((re) => re.test(title));
 }
 
 /** True when the title is too junior for the candidate the board is built for. */

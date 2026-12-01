@@ -14,6 +14,8 @@ import { fetchBoard } from '../server/engine/sources';
 import { evaluateLocation } from '../server/engine/location';
 import { classifyCategory } from '../server/engine/category';
 import { extractContacts } from '../server/engine/contacts';
+import { PROJECT_RESPONSIBILITY } from '../server/engine/ingest';
+import { needsProjectEvidence } from '../server/engine/titles';
 import type { EmployerRow } from '../server/engine/types';
 
 interface ContactSample {
@@ -124,6 +126,12 @@ async function main(): Promise<void> {
     console.log(
       `ok   ${spec}  listed=${result.totalListed} uniqueRead=${result.uniqueRead ?? result.jobs.length} matches=${result.jobs.length} withDescription=${withDescription} withSalary=${withSalary} dated=${dated} truncated=${result.truncated === true}  ${seconds}s`,
     );
+    const projectEvidenceJobs = result.jobs.filter((job) => needsProjectEvidence(job.title));
+    console.log(`       description-gated title variants=${projectEvidenceJobs.length}`);
+    for (const job of projectEvidenceJobs) {
+      const passed = PROJECT_RESPONSIBILITY.test(job.descriptionText ?? '');
+      console.log(`       variant ${job.title} | descriptionGate=${passed ? 'passed' : 'failed'} | descriptionLength=${job.descriptionText?.length ?? 0}`);
+    }
     const pmJobs = result.jobs.filter((job) => /\b(project|program|portfolio|pmo|operations manager)\b/i.test(job.title));
     console.log(`       PM jobs=${pmJobs.length}`);
     for (const job of pmJobs) {
