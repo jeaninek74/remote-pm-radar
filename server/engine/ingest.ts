@@ -350,7 +350,7 @@ function standardiseOwnership(status: string): string {
  * could still act on land in the verification queue instead of the tabs.
  */
 /** A verb of ownership within a clause of the noun: "lead cross-functional projects", "manage the program budget". */
-export const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
+export const PROJECT_RESPONSIBILITY = /\b(?:manag\w*|lead\w*|oversee\w*|own\w*|driv\w*|deliver\w*|coordinat\w*|direct\w*|run\w*|execut\w*|plan\w*|schedul\w*)\b[^.;]{0,60}\b(?:projects?|programs?|programmes?|(?:project|program|programme)\s+management|initiatives?|pmo|portfolio|implementations?)\b/i;
 const EXPLICIT_REMOTE_STATEMENT = /\b(?:fully|100%|completely|entirely|100 percent)\s+remote\b|\bremote[- ]first\b/gi;
 const NEGATED_REMOTE_STATEMENT = /\b(?:not|isn't|is\s+not|non|never|no\s+longer)\b(?:\W+\w+){0,3}\W*$/i;
 const LOCAL_ARRANGEMENT_WORDING = /\b(?:hybrid|on[- ]?site|onsite|in[- ]office|in[- ]person)\b/i;

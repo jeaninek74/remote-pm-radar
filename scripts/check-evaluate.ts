@@ -78,6 +78,15 @@ check(
     && scrumMaster.reason === 'Title needs project or program responsibilities in the description.',
 );
 
+const projectScheduler = evaluateRawDetailed(rawJob({
+  title: 'Project Scheduler',
+  descriptionText: 'Plan and schedule construction projects.',
+}));
+check(
+  'Project Scheduler passes the title evidence gate with planning and scheduling responsibilities',
+  projectScheduler.reason !== 'Title needs project or program responsibilities in the description.',
+);
+
 const constructionManager = evaluateRawDetailed(rawJob({
   title: 'Construction Manager',
   descriptionText: 'You will manage multiple capital projects from design to closeout.',
