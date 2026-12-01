@@ -283,7 +283,8 @@ export function buildCsv(jobs: JobRow[]): string {
   const headers = [...HEADERS.map((h) => h.header), ...EXTRA_HEADERS];
   const escape = (value: unknown): string => {
     const text = value === null || value === undefined ? '' : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    const safeText = typeof value === 'number' || !/^[=+\-@\t\r]/.test(text) ? text : `'${text}`;
+    return /[",\r\n]/.test(safeText) ? `"${safeText.replace(/"/g, '""')}"` : safeText;
   };
   const lines = [headers.map(escape).join(',')];
   for (const job of jobs) {
