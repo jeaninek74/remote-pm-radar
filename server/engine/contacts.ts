@@ -266,7 +266,7 @@ function inferredManagerTitle(title: string, department: string | null, category
     inferred = 'Director of Supply Chain';
   } else if (procurementTitle && /\b(?:vendor|supplier)\b/i.test(title)) {
     inferred = 'Director of Vendor Management';
-  } else if (procurementTitle && /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b|(?:\bof|,)\s*contracts\b/i.test(title)) {
+  } else if (procurementTitle && /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b|(?:\bof|,)\s*(?:[a-z&-]+\s+){0,2}contracts\b/i.test(title)) {
     inferred = 'Director of Contracts';
   } else if (procurementTitle) {
     inferred = 'Director of Procurement';

@@ -173,6 +173,9 @@ check('senior buyer falls back to the Chief Procurement Officer', extract({
 check('contracts manager infers contracts leadership', extract({
   title: 'Contracts Manager',
 }).likelyManagerTitle === 'Director of Contracts');
+check('manager of government contracts infers contracts leadership', extract({
+  title: 'Manager of Government Contracts',
+}).likelyManagerTitle === 'Director of Contracts');
 check('procurement specialist with an employment contract infers procurement leadership', extract({
   title: 'Procurement Specialist (Contract)',
 }).likelyManagerTitle === 'Director of Procurement');
