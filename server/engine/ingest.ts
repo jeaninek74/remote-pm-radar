@@ -762,17 +762,41 @@ export async function ingestBoardResult(
   const seenKeys = new Set<string>();
   let matched = 0;
 
+  const archiveUnchangedNonRoleRows = async (rows: { id: number; title: string; bucket: string }[]): Promise<void> => {
+    for (const row of rows) {
+      if (!['tab0', 'tab1', 'tab2', 'local', 'unsalaried', 'queue'].includes(row.bucket) || isRoleTitle(row.title)) continue;
+      const archived = await q<{ id: number }>(
+        `UPDATE jobs
+            SET bucket = 'archived',
+                bucket_reason = 'No longer qualifies: title is outside the tracked roles.',
+                updated_at = now()
+          WHERE id = $1
+          RETURNING id`,
+        [row.id],
+      );
+      counts.closed += archived.length;
+      counters.closed += archived.length;
+    }
+  };
+
   const markUnchanged = async (raw: RawJob): Promise<void> => {
     const key = rawJobKey(raw);
     if (raw.ats === 'phenom' && raw.requisitionId) {
-      await q(
+      const rows = await q<{ id: number; title: string; bucket: string }>(
         `UPDATE jobs
             SET last_seen_at = now(), requisition_id = COALESCE(requisition_id, $2)
-          WHERE job_key = $1`,
+          WHERE job_key = $1
+          RETURNING id, title, bucket`,
         [key, raw.requisitionId],
       );
+      await archiveUnchangedNonRoleRows(rows);
     } else {
-      await q(`UPDATE jobs SET last_seen_at = now() WHERE job_key = $1`, [key]);
+      const rows = await q<{ id: number; title: string; bucket: string }>(
+        `UPDATE jobs SET last_seen_at = now() WHERE job_key = $1
+         RETURNING id, title, bucket`,
+        [key],
+      );
+      await archiveUnchangedNonRoleRows(rows);
     }
     seenKeys.add(key);
     matched += 1;
