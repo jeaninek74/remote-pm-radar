@@ -85,6 +85,12 @@ check('reporting line preserves an article-led capitalized title', extract({
 check('reporting line stops at an article-led subordinate clause after a capitalized role', extract({
   description: 'Reporting to the Director of Commercial Project Management, the Project Manager will lead delivery.',
 }).reportsTo === 'Director of Commercial Project Management');
+check('reporting line stops before a lowercase article clause', extract({
+  description: 'Reports to the Senior Director II, Franchise Operations, the role translates strategy into delivery.',
+}).reportsTo === 'Senior Director II, Franchise Operations');
+check('reporting line stops before a but clause', extract({
+  description: 'Reports to the VP of Marketing, but you will collaborate across teams.',
+}).reportsTo === 'VP of Marketing');
 check('reporting line strips an above-level suffix', extract({
   description: 'Reports to the Technology Project Manager or above.',
 }).reportsTo === 'Technology Project Manager');

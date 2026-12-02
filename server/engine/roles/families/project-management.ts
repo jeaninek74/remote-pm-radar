@@ -177,7 +177,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
 
   disqualifiers: [
     /\b(software|backend|frontend|full[- ]stack|data|machine learning|ml|platform|infrastructure|network|security|cloud|devops|qa|test|systems|hardware|electrical|mechanical|civil|project|field|site|construction) engineer\b/i,
-    /\b(developer|programmer|architect|scientist|researcher|designer|accountant|bookkeeper|attorney|lawyer|paralegal|nurse|physician|therapist|pharmacist|electrician|plumber|welder|carpenter|estimator|superintendent|technician|recruiter|sourcer|account executive|sales representative|sales manager|business development representative|customer support representative|service desk|help desk)\b/i,
+    /\b(developer|programmer|architect|scientist|researcher|designer|accountant|bookkeeper|attorney|lawyer|paralegal|counsel|nurse|physician|therapist|pharmacist|electrician|plumber|welder|carpenter|estimator|superintendent|technician|recruiter|sourcer|account executive|sales representative|sales manager|business development representative|customer support representative|service desk|help desk)\b/i,
     /\b(assistant|intern|apprentice)\b/i,
   ],
 
@@ -197,7 +197,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     { label: 'Transformation', patterns: [/transformation|change management/] },
     { label: 'Implementation / Delivery', patterns: [/implementation|deployment|integration|migration|onboarding|delivery/] },
     { label: 'Project', patterns: [/project/] },
-    { label: 'Procurement / Supply Chain', patterns: [/procure|purchas|sourcing|buyer|supply chain|vendor|supplier|contracts?\b|category manag|commodity/] },
+    { label: 'Procurement / Supply Chain', patterns: [/procure|purchas|sourcing|buyer|supply chain|vendor|supplier|contracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)|(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?[a-z&,\- ]{0,20}?contracts\b|category manag|commodity/] },
   ],
   defaultTitleFamily: 'Project',
 

@@ -1,6 +1,6 @@
 import { stripHtml } from './text';
 
-export const CONTACT_RULES_VERSION = 2;
+export const CONTACT_RULES_VERSION = 3;
 
 export interface JobContacts {
   applyDirect: boolean;
@@ -216,10 +216,11 @@ function reportsToFromText(text: string): string | null {
   for (const match of text.matchAll(pattern)) {
     const captured = normalizeWhitespace(match[1]);
     const articleClause = /,\s+(?:the|this|a|an|our)\s+(?:[A-Z][\w&\/-]*\s+){0,5}(?:will|is|are|serves|works|must|has|plays|leads|manages|oversees|supports)\b/.exec(captured);
-    const commaClause = [...captured.matchAll(/,\s+(?:that|you|we|who|which|and|with|where|in|on|as|for|to|will)\b/gi)]
+    const lowercaseArticleClause = /,\s+(?:the|this|a|an|our)\s+[a-z]/.exec(captured);
+    const commaClause = [...captured.matchAll(/,\s+(?:that|you|we|who|which|and|with|where|in|on|as|for|to|will|but|so|while|although|though|however)\b/gi)]
       .find((candidate) => !/^[A-Z]/.test(/,\s+(\S+)/.exec(candidate[0])?.[1] ?? ''));
     const otherClause = /\s+(?:who|which|that|will|is|to help|to drive)\b/.exec(captured);
-    const cutAt = [articleClause?.index, commaClause?.index, otherClause?.index]
+    const cutAt = [articleClause?.index, lowercaseArticleClause?.index, commaClause?.index, otherClause?.index]
       .filter((index): index is number => index !== undefined)
       .reduce<number | undefined>((earliest, index) => earliest === undefined ? index : Math.min(earliest, index), undefined);
     let title = (cutAt === undefined ? captured : captured.slice(0, cutAt))

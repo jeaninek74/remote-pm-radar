@@ -23,10 +23,18 @@ const mustReject = [
   'Sourcer', 'Technical Sourcer', 'Mergers and Acquisitions Manager', "Buyer's Agent",
   'Talent Sourcing Specialist', 'Contract Data Analyst', 'Contract Business Analyst',
   'Contract Marketing Coordinator', 'Director of Talent Sourcing', 'Manager, Talent Sourcing',
+  'Director, Contracts & Senior Commercial Counsel', 'Senior Counsel, Commercial Contracts',
 ];
 const wrong = mustReject.filter((title) => isPmTitle(title));
 console.log(`correctly rejected: ${mustReject.length - wrong.length}/${mustReject.length}`);
 if (wrong.length) console.log('  WRONGLY ACCEPTED:', wrong.join(' | '));
+
+const mustAcceptTitles = [
+  'Contracts Manager', 'Senior Program Manager', 'Project Manager, Legal Operations',
+];
+const missedMustAcceptTitles = mustAcceptTitles.filter((title) => !isRoleTitle(title));
+console.log(`required titles accepted: ${mustAcceptTitles.length - missedMustAcceptTitles.length}/${mustAcceptTitles.length}`);
+if (missedMustAcceptTitles.length) console.log('  MISSED:', missedMustAcceptTitles.join(' | '));
 
 const projectEvidenceTitles = [
   'Engagement Manager', 'Initiative Lead', 'Launch Manager', 'Rollout Manager', 'Transition Manager',
@@ -58,11 +66,17 @@ const missedProcurementTitles = procurementTitles.filter((title) => !isRoleTitle
 const gatedProcurementTitles = procurementTitles.filter((title) => needsProjectEvidence(title));
 const procurementFamilyPresent = titleFamilies().includes('Procurement / Supply Chain');
 const projectFamilyRetained = titleFamily('Procurement Project Manager') === 'Project';
+const employmentContractNotProcurement = titleFamily('Operations Manager, Nursing & Med (6-Month Contract)') !== 'Procurement / Supply Chain';
+const contractFamilyTitles = ['Contracts Manager', 'Director of Contracts', 'Senior Contract Specialist'];
+const contractFamilyMisses = contractFamilyTitles.filter((title) => titleFamily(title) !== 'Procurement / Supply Chain');
 console.log(`procurement/supply-chain titles recognised: ${procurementTitles.length - missedProcurementTitles.length}/${procurementTitles.length}`);
 if (missedProcurementTitles.length) console.log('  MISSED:', missedProcurementTitles.join(' | '));
 console.log(`${gatedProcurementTitles.length ? 'FAIL' : 'PASS'} procurement/supply-chain titles are not project-evidence gated`);
 console.log(`${procurementFamilyPresent ? 'PASS' : 'FAIL'} Procurement / Supply Chain title family is available`);
 console.log(`${projectFamilyRetained ? 'PASS' : 'FAIL'} project title family remains ahead of procurement for PM titles`);
+console.log(`${employmentContractNotProcurement ? 'PASS' : 'FAIL'} employment-type contract suffix is not a procurement title family`);
+console.log(`contract-role titles classified as procurement: ${contractFamilyTitles.length - contractFamilyMisses.length}/${contractFamilyTitles.length}`);
+if (contractFamilyMisses.length) console.log('  MISCLASSIFIED:', contractFamilyMisses.join(' | '));
 
 const mustAcceptOperations = [
   'Operations Manager', 'Senior Operations Manager', 'Business Operations Manager',
@@ -89,9 +103,10 @@ const wrongOperations = mustRejectOperations.filter((title) => isPmTitle(title))
 console.log(`technical and junior operations titles rejected: ${mustRejectOperations.length - wrongOperations.length}/${mustRejectOperations.length}`);
 if (wrongOperations.length) console.log('  WRONGLY ACCEPTED:', wrongOperations.join(' | '));
 
-if (misses.length || techMisses.length || wrong.length || missedProjectEvidenceTitles.length
+if (misses.length || techMisses.length || wrong.length || missedMustAcceptTitles.length || missedProjectEvidenceTitles.length
   || ungatedProjectEvidenceTitles.length || seniorProjectManagerNeedsEvidence
   || missedProcurementTitles.length || gatedProcurementTitles.length || !procurementFamilyPresent
-  || !projectFamilyRetained || missedOperations.length || wrongOperations.length) {
+  || !projectFamilyRetained || !employmentContractNotProcurement || contractFamilyMisses.length
+  || missedOperations.length || wrongOperations.length) {
   throw new Error('Title checks failed');
 }
