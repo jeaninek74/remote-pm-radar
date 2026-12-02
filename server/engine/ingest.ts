@@ -764,7 +764,7 @@ export async function ingestBoardResult(
 
   const archiveUnchangedNonRoleRows = async (rows: { id: number; title: string; bucket: string }[]): Promise<void> => {
     for (const row of rows) {
-      if (!['tab0', 'tab1', 'tab2', 'local', 'unsalaried', 'queue'].includes(row.bucket) || isRoleTitle(row.title)) continue;
+      if (!['tab0', 'tab1', 'tab2', 'local', 'unsalaried', 'queue'].includes(row.bucket) || isRoleTitle(row.title, undefined, employer)) continue;
       const archived = await q<{ id: number }>(
         `UPDATE jobs
             SET bucket = 'archived',
