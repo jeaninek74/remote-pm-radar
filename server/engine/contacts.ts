@@ -1,6 +1,7 @@
 import { stripHtml } from './text';
+import { titleFamily } from './titles';
 
-export const CONTACT_RULES_VERSION = 3;
+export const CONTACT_RULES_VERSION = 4;
 
 export interface JobContacts {
   applyDirect: boolean;
@@ -215,7 +216,7 @@ function reportsToFromText(text: string): string | null {
   const pattern = /\b(?:reports?(?:\s+directly)?\s+to|reporting\s+to|under\s+the\s+direction\s+of)\s+(?:(?:the|our)\s+)?([^.!?;\n]+)/gi;
   for (const match of text.matchAll(pattern)) {
     const captured = normalizeWhitespace(match[1]);
-    const articleClause = /,\s+(?:the|this|a|an|our)\s+(?:[A-Z][\w&\/-]*\s+){0,5}(?:will|is|are|serves|works|must|has|plays|leads|manages|oversees|supports)\b/.exec(captured);
+    const articleClause = /,\s+(?:the|this|a|an|our)\s+(?:[A-Z][\w&\/-]*,?\s+){0,6}(?:will|is|are|serves|works|must|has|plays|leads|manages|oversees|supports)\b/.exec(captured);
     const lowercaseArticleClause = /,\s+(?:the|this|a|an|our)\s+(?!(?:senior|sr\.?|associate|assistant|executive|group|regional)?\s*(?:director|manager|vp|avp|svp|evp|head|lead|leader|officer|chief|president|vice president|executive|supervisor|partner|principal)\b)[a-z]/.exec(captured);
     const commaClause = [...captured.matchAll(/,\s+(?:that|you|we|who|which|and|with|where|in|on|as|for|to|will|but|so|while|although|though|however)\b/gi)]
       .find((candidate) => !/^[A-Z]/.test(/,\s+(\S+)/.exec(candidate[0])?.[1] ?? ''));
@@ -252,7 +253,7 @@ function withDepartment(title: string, department: string | null): string {
 function inferredManagerTitle(title: string, department: string | null, category: string): string {
   const hasProjectManagementTitle = /\b(?:program(?:me)?|project|pmo|portfolio)\b/i.test(title);
   const procurementTitle = !hasProjectManagementTitle
-    && /\b(?:supply chain|vendor|supplier|contracts?|procurement|purchasing|sourcing|buyer|purchaser|category|commodity)\b/i.test(title);
+    && titleFamily(title) === 'Procurement / Supply Chain';
   if (/\b(?:senior|sr\.?|director|head|vice president|vp|chief|principal)\b/i.test(title)) {
     if (!department && procurementTitle) return 'Chief Procurement Officer';
     return `Vice President of ${department ?? 'Operations'}`;
@@ -264,7 +265,7 @@ function inferredManagerTitle(title: string, department: string | null, category
     inferred = 'Director of Supply Chain';
   } else if (procurementTitle && /\b(?:vendor|supplier)\b/i.test(title)) {
     inferred = 'Director of Vendor Management';
-  } else if (procurementTitle && /\bcontracts?\b/i.test(title)) {
+  } else if (procurementTitle && /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b|(?:\bof|,)\s*contracts\b/i.test(title)) {
     inferred = 'Director of Contracts';
   } else if (procurementTitle) {
     inferred = 'Director of Procurement';
