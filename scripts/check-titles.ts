@@ -24,6 +24,7 @@ const mustReject = [
   'Talent Sourcing Specialist', 'Contract Data Analyst', 'Contract Business Analyst',
   'Contract Marketing Coordinator', 'Director of Talent Sourcing', 'Manager, Talent Sourcing',
   'Director, Contracts & Senior Commercial Counsel', 'Senior Counsel, Commercial Contracts',
+  'Director, Contracts & Associate General Counsel',
 ];
 const wrong = mustReject.filter((title) => isPmTitle(title));
 console.log(`correctly rejected: ${mustReject.length - wrong.length}/${mustReject.length}`);
@@ -31,6 +32,8 @@ if (wrong.length) console.log('  WRONGLY ACCEPTED:', wrong.join(' | '));
 
 const mustAcceptTitles = [
   'Contracts Manager', 'Senior Program Manager', 'Project Manager, Legal Operations',
+  'Operations Manager, Office of General Counsel', 'Contracts Manager, Office of General Counsel',
+  "Program Manager, General Counsel's Office",
 ];
 const missedMustAcceptTitles = mustAcceptTitles.filter((title) => !isRoleTitle(title));
 console.log(`required titles accepted: ${mustAcceptTitles.length - missedMustAcceptTitles.length}/${mustAcceptTitles.length}`);
