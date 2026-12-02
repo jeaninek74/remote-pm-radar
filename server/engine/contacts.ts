@@ -216,7 +216,7 @@ function reportsToFromText(text: string): string | null {
   for (const match of text.matchAll(pattern)) {
     const captured = normalizeWhitespace(match[1]);
     const articleClause = /,\s+(?:the|this|a|an|our)\s+(?:[A-Z][\w&\/-]*\s+){0,5}(?:will|is|are|serves|works|must|has|plays|leads|manages|oversees|supports)\b/.exec(captured);
-    const lowercaseArticleClause = /,\s+(?:the|this|a|an|our)\s+[a-z]/.exec(captured);
+    const lowercaseArticleClause = /,\s+(?:the|this|a|an|our)\s+(?!(?:senior|sr\.?|associate|assistant|executive|group|regional)?\s*(?:director|manager|vp|avp|svp|evp|head|lead|leader|officer|chief|president|vice president|executive|supervisor|partner|principal)\b)[a-z]/.exec(captured);
     const commaClause = [...captured.matchAll(/,\s+(?:that|you|we|who|which|and|with|where|in|on|as|for|to|will|but|so|while|although|though|however)\b/gi)]
       .find((candidate) => !/^[A-Z]/.test(/,\s+(\S+)/.exec(candidate[0])?.[1] ?? ''));
     const otherClause = /\s+(?:who|which|that|will|is|to help|to drive)\b/.exec(captured);

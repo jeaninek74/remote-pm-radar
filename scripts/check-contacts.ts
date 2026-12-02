@@ -97,6 +97,9 @@ check('reporting line strips an above-level suffix', extract({
 check('comma-separated reporting titles remain intact', extract({
   description: 'Reports to the Senior Consultant, Director, or AVP.',
 }).reportsTo === 'Senior Consultant, Director, or AVP');
+check('comma-separated reporting title retains a lowercase rank after an article', extract({
+  description: 'Reports to the Senior Consultant, a director, or an AVP.',
+}).reportsTo === 'Senior Consultant, a director, or an AVP');
 check('reporting line stops before a relative clause', extract({
   description: 'Reports directly to the VP of Operations who oversees enterprise delivery.',
 }).reportsTo === 'VP of Operations');
