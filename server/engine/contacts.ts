@@ -253,7 +253,8 @@ function withDepartment(title: string, department: string | null): string {
 function inferredManagerTitle(title: string, department: string | null, category: string): string {
   const hasProjectManagementTitle = /\b(?:program(?:me)?|project|pmo|portfolio)\b/i.test(title);
   const procurementTitle = !hasProjectManagementTitle
-    && titleFamily(title) === 'Procurement / Supply Chain';
+    && (/\b(?:supply chain|vendor|supplier|procurement|purchasing|sourcing|buyer|purchaser|category|commodity)\b/i.test(title)
+      || titleFamily(title) === 'Procurement / Supply Chain');
   if (/\b(?:senior|sr\.?|director|head|vice president|vp|chief|principal)\b/i.test(title)) {
     if (!department && procurementTitle) return 'Chief Procurement Officer';
     return `Vice President of ${department ?? 'Operations'}`;

@@ -176,6 +176,12 @@ check('contracts manager infers contracts leadership', extract({
 check('procurement specialist with an employment contract infers procurement leadership', extract({
   title: 'Procurement Specialist (Contract)',
 }).likelyManagerTitle === 'Director of Procurement');
+check('supply chain integration manager infers supply chain leadership', extract({
+  title: 'Supply Chain Integration Manager',
+}).likelyManagerTitle === 'Director of Supply Chain');
+check('supply chain transformation lead infers supply chain leadership', extract({
+  title: 'Supply Chain Transformation Lead',
+}).likelyManagerTitle === 'Director of Supply Chain');
 check('procurement specialist infers procurement leadership', extract({
   title: 'Procurement Specialist',
 }).likelyManagerTitle === 'Director of Procurement');
