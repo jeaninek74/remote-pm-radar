@@ -76,6 +76,9 @@ check('reporting line retains the role title and basis', reportsTo.reportsTo ===
 check('reporting line excludes the following role clause', extract({
   description: 'Reporting to the Director of Commercial Project Management, the Project Manager will coordinate delivery.',
 }).reportsTo === 'Director of Commercial Project Management');
+check('reporting line stops before the comma-separated custom antibodies title', extract({
+  description: 'Reporting to the Director of Commercial Project Management, the Project Manager, Custom Antibodies will coordinate multiple simultaneous projects…',
+}).reportsTo === 'Director of Commercial Project Management');
 check('reporting line preserves uppercase IS within a manager title', extract({
   description: 'Reports to the Director of IS Operations.',
 }).reportsTo === 'Director of IS Operations');
@@ -161,9 +164,27 @@ check('project title includes department in inferred manager title', extract({
   department: 'Project Controls',
 }).likelyManagerTitle === 'Director of Project Management (PMO), Project Controls');
 check('operations title infers operations leadership', extract({ title: 'Operations Manager' }).likelyManagerTitle === 'Director of Operations');
+check('employment-type contract suffix does not infer contracts leadership', extract({
+  title: 'Operations Manager, Nursing & Med (6-Month Contract)',
+}).likelyManagerTitle === 'Director of Operations');
 check('senior buyer falls back to the Chief Procurement Officer', extract({
   title: 'Senior Buyer',
 }).likelyManagerTitle === 'Chief Procurement Officer');
+check('contracts manager infers contracts leadership', extract({
+  title: 'Contracts Manager',
+}).likelyManagerTitle === 'Director of Contracts');
+check('manager of government contracts infers contracts leadership', extract({
+  title: 'Manager of Government Contracts',
+}).likelyManagerTitle === 'Director of Contracts');
+check('procurement specialist with an employment contract infers procurement leadership', extract({
+  title: 'Procurement Specialist (Contract)',
+}).likelyManagerTitle === 'Director of Procurement');
+check('supply chain integration manager infers supply chain leadership', extract({
+  title: 'Supply Chain Integration Manager',
+}).likelyManagerTitle === 'Director of Supply Chain');
+check('supply chain transformation lead infers supply chain leadership', extract({
+  title: 'Supply Chain Transformation Lead',
+}).likelyManagerTitle === 'Director of Supply Chain');
 check('procurement specialist infers procurement leadership', extract({
   title: 'Procurement Specialist',
 }).likelyManagerTitle === 'Director of Procurement');
