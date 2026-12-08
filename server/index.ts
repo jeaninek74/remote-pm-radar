@@ -9,6 +9,7 @@ import {
   archiveNonEmployerBoards,
   browserPullAllowsClosure,
   discoveryStatus,
+  employersInFlight,
   emptyCounters,
   ingestBoardResult,
   isRefreshing,
@@ -21,7 +22,7 @@ import {
 } from './engine/ingest';
 import { runIsOrphaned } from './engine/orphan';
 import { msToNextSlot } from './engine/discovery-budget';
-import { shouldRecycle } from './engine/memory';
+import { memoryLimitBytes, peakToLog, shouldRecycle } from './engine/memory';
 import {
   browserJobsFromPages,
   isBrowserIngestAuthorized,
@@ -63,9 +64,11 @@ const PORT = Number(process.env.PORT ?? 3000);
 const CRON_ENABLED = process.env.ENABLE_CRON === '1';
 const CRON_EXPRESSION = process.env.REFRESH_CRON ?? '*/30 * * * *';
 let shuttingDown = false;
+let memorySampler: NodeJS.Timeout | undefined;
 
 process.once('SIGTERM', () => {
   shuttingDown = true;
+  if (memorySampler) clearInterval(memorySampler);
   stopFollowUps();
   console.log('[shutdown] SIGTERM received; no new refreshes will start');
   process.kill(process.pid, 'SIGTERM');
@@ -775,17 +778,20 @@ async function checkForOrphanedRun(): Promise<void> {
 
 function checkMemoryForRecycle(): void {
   if (shuttingDown || CRON_EXPRESSION !== '*/30 * * * *') return;
-  const { heapUsed } = process.memoryUsage();
+  const { heapUsed, rss } = process.memoryUsage();
   const heapLimit = getHeapStatistics().heap_size_limit;
+  const memoryLimit = memoryLimitBytes();
   if (!shouldRecycle({
     heapUsed,
     heapLimit,
+    rss,
+    memoryLimit,
     refreshing: isRefreshing(),
     discoveryRunning: discoveryStatus().running,
     msToNextSlot: msToNextSlot(Date.now()),
   })) return;
   console.log(
-    `[memory] heap ${(heapUsed / 1024 / 1024).toFixed(1)} MB of ${(heapLimit / 1024 / 1024).toFixed(1)} MB with no sweep running; restarting between sweeps`,
+    `[memory] rss ${(rss / 1024 / 1024).toFixed(1)} MB of ${(memoryLimit / 1024 / 1024).toFixed(1)} MB (heap ${(heapUsed / 1024 / 1024).toFixed(1)} MB of ${(heapLimit / 1024 / 1024).toFixed(1)} MB) with no sweep running; restarting between sweeps`,
   );
   shuttingDown = true;
   stopFollowUps();
@@ -865,6 +871,21 @@ async function main(): Promise<void> {
   } else {
     console.log('[cron] scheduled refresh disabled; manual refresh only');
   }
+
+  let lastLoggedPeak = 0;
+  memorySampler = setInterval(() => {
+    if (shuttingDown) return;
+    const { rss, heapUsed, heapTotal, external, arrayBuffers } = process.memoryUsage();
+    const memoryLimit = memoryLimitBytes();
+    const peak = peakToLog(rss, memoryLimit, lastLoggedPeak);
+    lastLoggedPeak = peak.lastLoggedPeak;
+    if (!peak.log) return;
+    const reading = employersInFlight().join(', ') || 'no employers';
+    console.log(
+      `[memory] rss ${(rss / 1024 / 1024).toFixed(1)} MB of ${(memoryLimit / 1024 / 1024).toFixed(1)} MB (heapUsed ${(heapUsed / 1024 / 1024).toFixed(1)} MB, heapTotal ${(heapTotal / 1024 / 1024).toFixed(1)} MB, external ${(external / 1024 / 1024).toFixed(1)} MB, arrayBuffers ${(arrayBuffers / 1024 / 1024).toFixed(1)} MB); reading: ${reading}`,
+    );
+  }, 15_000);
+  memorySampler.unref();
 
   if (CRON_ENABLED) {
     const maintenanceWatchdog = setInterval(() => {

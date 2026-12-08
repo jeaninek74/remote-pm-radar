@@ -26,7 +26,7 @@ import { nameTokens, namesAgree, resolveBoard } from './resolve';
 import { dedupeKeys, duplicateLosers, type DedupeRow } from './dedupe';
 import { isNonEmployerBoard, NON_EMPLOYER_BOARDS, validateBoardCandidate } from './harvest';
 import { discoveryBudget } from './discovery-budget';
-import { heapIsHigh } from './memory';
+import { memoryIsHigh, memoryLimitBytes } from './memory';
 
 export { sharedBoardPostingKey } from './dedupe';
 
@@ -35,6 +35,14 @@ export { nameTokens, namesAgree };
 let running = false;
 let followUpRequested = false;
 let followUpsEnabled = true;
+const inFlight = new Map<string, number>();
+
+export function employersInFlight(now = Date.now()): string[] {
+  return [...inFlight]
+    .map(([employer, startedAt]) => ({ employer, elapsed: Math.max(0, now - startedAt) }))
+    .sort((a, b) => b.elapsed - a.elapsed)
+    .map(({ employer, elapsed }) => `${employer} (${Math.floor(elapsed / 1000)}s)`);
+}
 
 const REFRESH_LOCK_LOST_MESSAGE = 'Refresh lock connection lost; stopping so a second sweep cannot overlap';
 
@@ -1401,13 +1409,19 @@ async function executeRun(
     // The lock-aware guard below stops the run if the refresh lock itself is lost.
     const { stoppedEarly } = await forEachWhileLocked(employers, REFRESH.concurrency, lock, async (employer) => {
       processed += 1;
+      const key = `${employer.ats}:${employer.slug}`;
+      inFlight.set(key, Date.now());
       try {
-        if (processed % 12 === 0) await progress(`Searching employer boards (${processed}/${employers.length})`);
-        await sweepEmployer(employer);
-      } catch (err) {
-        counters.sourcesFailed += 1;
-        counters.errors.push({ source: `${employer.ats}:${employer.slug}`, message: (err as Error).message.slice(0, 160) });
-        console.error(`[refresh] ${employer.ats}:${employer.slug} failed`, (err as Error).message);
+        try {
+          if (processed % 12 === 0) await progress(`Searching employer boards (${processed}/${employers.length})`);
+          await sweepEmployer(employer);
+        } catch (err) {
+          counters.sourcesFailed += 1;
+          counters.errors.push({ source: `${employer.ats}:${employer.slug}`, message: (err as Error).message.slice(0, 160) });
+          console.error(`[refresh] ${employer.ats}:${employer.slug} failed`, (err as Error).message);
+        }
+      } finally {
+        inFlight.delete(key);
       }
     });
     if (stoppedEarly) throw new RefreshLockLostError();
@@ -1689,15 +1703,16 @@ async function executeRun(
     await lock.release();
     const { heapUsed, rss } = process.memoryUsage();
     const heapLimit = getHeapStatistics().heap_size_limit;
+    const memoryLimit = memoryLimitBytes();
     console.log(
-      `[memory] after refresh ${runId}: heapUsed ${(heapUsed / 1024 / 1024).toFixed(1)} MB, rss ${(rss / 1024 / 1024).toFixed(1)} MB, limit ${(heapLimit / 1024 / 1024).toFixed(1)} MB`,
+      `[memory] after refresh ${runId}: heapUsed ${(heapUsed / 1024 / 1024).toFixed(1)} MB, rss ${(rss / 1024 / 1024).toFixed(1)} MB, heap limit ${(heapLimit / 1024 / 1024).toFixed(1)} MB, container limit ${(memoryLimit / 1024 / 1024).toFixed(1)} MB`,
     );
     if (followUpRequested) {
       followUpRequested = false;
       if (lockLost) {
         console.log(`[refresh] refresh ${runId} lost its lock; the watchdog will restart the sweep`);
-      } else if (followUpsEnabled && heapIsHigh(heapUsed, heapLimit)) {
-        console.log(`[memory] heap high after refresh ${runId}; skipping follow-up so the server can restart before the next slot`);
+      } else if (followUpsEnabled && memoryIsHigh({ heapUsed, heapLimit, rss, memoryLimit })) {
+        console.log(`[memory] memory high after refresh ${runId}; skipping follow-up so the server can restart before the next slot`);
       } else if (followUpsEnabled) {
         void startRefresh('follow-up')
           .then(({ runId: followUpRunId, alreadyRunning }) => {

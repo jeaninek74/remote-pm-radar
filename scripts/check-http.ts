@@ -5,6 +5,7 @@ import {
   fetchTextWithHttpsFallback,
   getHttpsFallbackMetrics,
   HttpError,
+  readTextLimited,
   resetHttpsFallbackMetrics,
   setHostConcurrencyLimit,
   toFetchResponse,
@@ -18,6 +19,54 @@ function check(label: string, passed: boolean): void {
 }
 
 async function main(): Promise<void> {
+  const inLimitText = await readTextLimited(new Response('small response'), 32);
+  check('readTextLimited returns an in-limit response body', inLimitText === 'small response');
+
+  let contentLengthReadAttempts = 0;
+  let oversizedBodyCanceled = false;
+  const oversizedContentLengthResponse = {
+    headers: new Headers({ 'content-length': '5' }),
+    body: {
+      cancel: async () => { oversizedBodyCanceled = true; },
+      getReader: () => {
+        contentLengthReadAttempts += 1;
+        throw new Error('oversized content-length response should not be read');
+      },
+    },
+  } as unknown as Response;
+  let contentLengthError: unknown;
+  try {
+    await readTextLimited(oversizedContentLengthResponse, 4);
+  } catch (error) {
+    contentLengthError = error;
+  }
+  check(
+    'readTextLimited rejects oversized content-length before reading and cancels the body',
+    contentLengthError instanceof HttpError
+      && contentLengthError.status === 413
+      && contentLengthReadAttempts === 0
+      && oversizedBodyCanceled,
+  );
+
+  const streamedResponse = new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('abc'));
+      controller.enqueue(new TextEncoder().encode('def'));
+    },
+  }));
+  let streamedBodyError: unknown;
+  try {
+    await readTextLimited(streamedResponse, 4);
+  } catch (error) {
+    streamedBodyError = error;
+  }
+  check(
+    'readTextLimited rejects streamed body overflow without content-length',
+    streamedResponse.headers.get('content-length') === null
+      && streamedBodyError instanceof HttpError
+      && streamedBodyError.status === 413,
+  );
+
   const redirectedResponse = toFetchResponse({
     status: 200,
     headers: {},
@@ -32,6 +81,7 @@ async function main(): Promise<void> {
   let retryAfterRequests = 0;
   let exhaustedRequests = 0;
   let notFoundRequests = 0;
+  let oversizedJsonRequests = 0;
   let forbiddenTextRequests = 0;
   let activeRequests = 0;
   let maxActiveRequests = 0;
@@ -59,6 +109,14 @@ async function main(): Promise<void> {
     if (req.url === '/not-found') {
       notFoundRequests += 1;
       res.writeHead(404).end();
+      return;
+    }
+    if (req.url === '/oversized-json') {
+      oversizedJsonRequests += 1;
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Length': String(20 * 1024 * 1024 + 1),
+      }).end('{"ok":true}');
       return;
     }
     if (req.url === '/text-forbidden') {
@@ -147,6 +205,19 @@ async function main(): Promise<void> {
     check(
       '404 is not retried',
       notFoundError instanceof HttpError && notFoundError.status === 404 && notFoundRequests === 1,
+    );
+
+    let oversizedJsonError: unknown;
+    try {
+      await fetchJson(`${baseUrl}/oversized-json`);
+    } catch (error) {
+      oversizedJsonError = error;
+    }
+    check(
+      'fetchJson rejects an oversized response with 413 after one request',
+      oversizedJsonError instanceof HttpError
+        && oversizedJsonError.status === 413
+        && oversizedJsonRequests === 1,
     );
 
     resetHttpsFallbackMetrics();

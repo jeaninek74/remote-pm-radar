@@ -1,6 +1,6 @@
 import type { Ats } from './types';
 import { isNonEmployerBoard } from './harvest';
-import { fetchWithHttpsFallback, httpsRequest } from './http';
+import { fetchWithHttpsFallback, httpsRequest, readJsonLimited, readTextLimited } from './http';
 import { fetchIcimsText, forbiddenIcimsPath, icimsDetailUrl, icimsHost, icimsHostFrom, icimsSitemapJobs } from './icims';
 import { jobPostingFrom } from './careers';
 import { parseSuccessFactorsFeed } from './successfactors';
@@ -345,7 +345,7 @@ async function fetchJson<T>(
     throw new Error('Phenom widget API response host did not match careers page host');
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json() as Promise<T>;
+  return readJsonLimited<T>(response);
 }
 
 function numericTotal(value: unknown, fallback: number): number {
@@ -416,7 +416,7 @@ async function validateUkgCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!boardPage.ok) return { kind: 'unknown', reason: `UKG board page HTTP ${boardPage.status}` };
-  if (!namesAgree(name, ukgBoardName(await boardPage.text(), guid))) {
+  if (!namesAgree(name, ukgBoardName(await readTextLimited(boardPage), guid))) {
     return { kind: 'unknown', reason: 'UKG board name did not match employer' };
   }
   const response = await fetch(`https://${host}/${tenant}/JobBoard/${guid}/JobBoardView/LoadSearchResults`, {
@@ -442,7 +442,7 @@ async function validateUkgCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!response.ok) return { kind: 'unknown', reason: `UKG validation HTTP ${response.status}` };
-  const data = await response.json() as { opportunities?: unknown[]; totalCount?: unknown };
+  const data = await readJsonLimited<{ opportunities?: unknown[]; totalCount?: unknown }>(response);
   if (!Array.isArray(data.opportunities) || typeof data.totalCount !== 'number' || !Number.isFinite(data.totalCount)) {
     return { kind: 'unknown', reason: 'UKG response had no opportunities or numeric totalCount' };
   }
@@ -508,7 +508,7 @@ async function validateTaleoCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!page.ok) return { kind: 'unknown', reason: `Taleo portal HTTP ${page.status}` };
-  const html = await page.text();
+  const html = await readTextLimited(page);
   const portal = taleoPortalFromHtml(html);
   if (!portal) return { kind: 'unknown', reason: 'Taleo portal id not found' };
   if (!namesAgree(name, taleoBoardName(html))) {
@@ -544,7 +544,7 @@ async function validateTaleoCandidate(
   if (!response.ok) return { kind: 'unknown', reason: `Taleo search HTTP ${response.status}` };
   let data: { requisitionList?: unknown[]; pagingData?: { totalCount?: unknown } };
   try {
-    data = await response.json() as typeof data;
+    data = await readJsonLimited<typeof data>(response);
   } catch {
     return { kind: 'unknown', reason: 'Taleo search response was not JSON' };
   }
@@ -567,7 +567,7 @@ async function successFactorsFeedAt(host: string, deadline: number, useHttpsFall
     headers: { Accept: 'application/rss+xml,application/xml,text/xml,*/*', 'User-Agent': BROWSER_USER_AGENT },
   }, timeoutFor(deadline), useHttpsFallback);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return { host: host.toLowerCase(), feed: parseSuccessFactorsFeed(await response.text()) };
+  return { host: host.toLowerCase(), feed: parseSuccessFactorsFeed(await readTextLimited(response)) };
 }
 
 async function validateSuccessFactorsCandidate(
@@ -641,7 +641,7 @@ async function validateNeogovCandidate(
     return { kind: 'unreadable', platform: 'NEOGOV' };
   }
   const finalFolder = /^\/careers\/([A-Za-z0-9_-]+)/i.exec(finalUrl.pathname)?.[1] ?? folder;
-  const agencyIdentity = neogovAgencyNames(await response.text());
+  const agencyIdentity = neogovAgencyNames(await readTextLimited(response));
   const nameMatches = agencyIdentity.names.some((agencyName) => namesAgree(name, agencyName))
     || (agencyIdentity.verbiage !== null && neogovVerbiageMatches(name, agencyIdentity.verbiage));
   if (!nameMatches) {
@@ -658,7 +658,7 @@ async function validateNeogovCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!feedResponse.ok) return { kind: 'unknown', reason: `NEOGOV feed HTTP ${feedResponse.status}` };
-  const items = parseNeogovFeed(await feedResponse.text());
+  const items = parseNeogovFeed(await readTextLimited(feedResponse));
   return {
     kind: 'board',
     ats: 'neogov',
@@ -747,7 +747,7 @@ async function validateZenopleCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!response.ok) return { kind: 'unknown', reason: `Zenople JobPortal HTTP ${response.status}` };
-  const data = parseZenopleJson(await response.json()) as { TotalCount?: unknown } | null;
+  const data = parseZenopleJson(await readJsonLimited(response)) as { TotalCount?: unknown } | null;
   const total = Number(data?.TotalCount);
   if (!Number.isFinite(total) || total < 0) {
     return { kind: 'unknown', reason: 'Zenople JobPortal response had no parseable TotalCount' };
@@ -775,7 +775,7 @@ async function validateCrelateCandidate(
     signal: AbortSignal.timeout(timeoutFor(deadline)),
   });
   if (!portal.ok) return { kind: 'unknown', reason: `Crelate portal HTTP ${portal.status}` };
-  const orgId = extractCrelateOrgId(await portal.text());
+  const orgId = extractCrelateOrgId(await readTextLimited(portal));
   if (!orgId) return { kind: 'unknown', reason: 'Crelate portal HTML had no ORG_ID' };
   const response = await fetchJson<{ Jobs?: unknown[]; IsError?: boolean }>(
     crelateJobsUrl(orgId),
@@ -1056,7 +1056,7 @@ export async function resolveBoard(
       current = new URL(location, current);
     }
     if (!response || (response.status >= 300 && response.status < 400)) throw new Error('redirect limit exceeded');
-    const fullHtml = await response.text();
+    const fullHtml = await readTextLimited(response);
     let html = fullHtml.slice(0, 400_000);
     const finalUrl = current.toString();
     let detected = detect(html, finalUrl);

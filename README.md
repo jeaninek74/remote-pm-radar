@@ -93,6 +93,7 @@ DATABASE_URL=... npx tsx scripts/migrate.ts                            # create 
 | --- | --- | --- |
 | `DATABASE_URL` | — | Postgres connection string (required). |
 | `PORT` | `3000` | HTTP port. |
+| `MEMORY_LIMIT_MB` | Container memory limit (512 MiB fallback) | Optional memory-limit override in MiB for RSS monitoring and recycling. |
 | `ENABLE_CRON` | `1` | Set `0` to disable scheduled refreshes. |
 | `REFRESH_CRON` | `*/30 * * * *` | Cron expression (UTC). |
 | `EMPLOYERS_PER_RUN` | `0` | `0` = no cap: every active board is searched every slot. A positive number restores a rotating slice. |
