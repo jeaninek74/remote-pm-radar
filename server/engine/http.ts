@@ -269,7 +269,7 @@ export async function readTextLimited(
       }
       chunks.push(chunk);
     }
-    return Buffer.concat(chunks, bytesRead).toString('utf8');
+    return new TextDecoder('utf-8').decode(Buffer.concat(chunks, bytesRead));
   } finally {
     reader.releaseLock();
   }

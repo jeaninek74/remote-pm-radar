@@ -5,6 +5,7 @@ import {
   fetchTextWithHttpsFallback,
   getHttpsFallbackMetrics,
   HttpError,
+  readJsonLimited,
   readTextLimited,
   resetHttpsFallbackMetrics,
   setHostConcurrencyLimit,
@@ -21,6 +22,10 @@ function check(label: string, passed: boolean): void {
 async function main(): Promise<void> {
   const inLimitText = await readTextLimited(new Response('small response'), 32);
   check('readTextLimited returns an in-limit response body', inLimitText === 'small response');
+  const bomText = await readTextLimited(new Response('\uFEFFhi'));
+  check('readTextLimited strips a leading UTF-8 BOM', bomText === 'hi');
+  const bomJson = await readJsonLimited<{ a: number }>(new Response('\uFEFF{"a":1}'));
+  check('readJsonLimited parses a BOM-prefixed JSON response', bomJson.a === 1);
 
   let contentLengthReadAttempts = 0;
   let oversizedBodyCanceled = false;
