@@ -2204,7 +2204,7 @@ export function isRetryableBoardError(err: unknown): boolean {
   if (err instanceof WorkdayMaintenance) return true;
   const message = (err as Error)?.message ?? '';
   const status = (err as { status?: number })?.status ?? Number(/\b(429|5\d\d)\b/.exec(message)?.[1] ?? 0);
-  if (status === 429 || status >= 500) return true;
+  if (status === 413 || status === 429 || status >= 500 || /byte limit/i.test(message)) return true;
   return /abort|timeout|timed out|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|EPIPE|ECONNABORTED|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|socket hang up|fetch failed|maintenance/i.test(message);
 }
 
