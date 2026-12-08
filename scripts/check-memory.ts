@@ -1,4 +1,4 @@
-import { msToNextSlot } from '../server/engine/discovery-budget';
+import { msToNextSlot, slotMissed } from '../server/engine/discovery-budget';
 import {
   DEFAULT_MEMORY_LIMIT_BYTES,
   heapIsHigh,
@@ -91,5 +91,26 @@ check('20 minutes remain at :10', msToNextSlot(slotStart + 10 * 60_000) === 20 *
 check('one millisecond remains before the slot', msToNextSlot(slotStart + 30 * 60_000 - 1) === 1);
 check('a slot boundary advances to the following slot',
   msToNextSlot(slotStart + 30 * 60_000) === 30 * 60_000);
+const slotBoundary = slotStart + 30 * 60_000;
+const startedBeforeBoundary = slotBoundary - 5 * 60_000;
+const finishedBeforeBoundary = slotBoundary - 60_000;
+const finishedAfterBoundary = slotBoundary + 60_000;
+const nowAfterBoundary = slotBoundary + 5 * 60_000;
+check('slot missed when a completed sweep finishes after the boundary',
+  finishedAfterBoundary > slotBoundary && slotMissed({
+    status: 'completed',
+    startedMs: startedBeforeBoundary,
+    nowMs: nowAfterBoundary,
+  }));
+check('slot missed when a completed sweep finishes before the boundary',
+  finishedBeforeBoundary < slotBoundary && slotMissed({
+    status: 'completed',
+    startedMs: startedBeforeBoundary,
+    nowMs: nowAfterBoundary,
+  }));
+check('slot not missed when the completed sweep started after the boundary',
+  !slotMissed({ status: 'completed', startedMs: slotBoundary + 60_000, nowMs: nowAfterBoundary }));
+check('interrupted runs are handled separately from missed slots',
+  !slotMissed({ status: 'interrupted', startedMs: startedBeforeBoundary, nowMs: nowAfterBoundary }));
 
 if (failures) throw new Error(`${failures} memory check(s) failed`);

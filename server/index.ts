@@ -21,7 +21,7 @@ import {
   stopFollowUps,
 } from './engine/ingest';
 import { runIsOrphaned } from './engine/orphan';
-import { msToNextSlot } from './engine/discovery-budget';
+import { msToNextSlot, slotMissed } from './engine/discovery-budget';
 import { memoryLimitBytes, peakToLog, shouldRecycle } from './engine/memory';
 import {
   browserJobsFromPages,
@@ -815,18 +815,23 @@ async function main(): Promise<void> {
   // thirty minutes away. If the latest run was interrupted, or no run has started in the last
   // slot, start one now so no half hour is skipped.
   try {
-    const last = await one<{ status: string; finished_epoch: string | null }>(
-      `SELECT status, extract(epoch FROM finished_at)::text AS finished_epoch
+    const last = await one<{ status: string; started_epoch: string | null }>(
+      `SELECT status, extract(epoch FROM started_at)::text AS started_epoch
          FROM refresh_runs ORDER BY id DESC LIMIT 1`,
     );
-    // Missed slot: the default half-hour cadence passed a boundary after the last run finished.
+    // Missed slot: the last completed sweep began before the current half-hour boundary.
     const slotMs = 30 * 60_000;
-    const lastBoundary = Math.floor(Date.now() / slotMs) * slotMs;
+    const nowMs = Date.now();
     const missedSlot =
       CRON_EXPRESSION === '*/30 * * * *' &&
       last?.status === 'completed' &&
-      last.finished_epoch !== null &&
-      Number(last.finished_epoch) * 1000 < lastBoundary;
+      last.started_epoch !== null &&
+      slotMissed({
+        status: last.status,
+        startedMs: Number(last.started_epoch) * 1000,
+        nowMs,
+        slotMs,
+      });
     if (!shuttingDown && CRON_ENABLED && last && (last.status === 'interrupted' || missedSlot)) {
       console.log(`[startup] last run ${last.status}${missedSlot ? ', slot missed' : ''} — starting a catch-up refresh`);
       startRefresh('catch-up')
