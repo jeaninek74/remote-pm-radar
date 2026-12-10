@@ -243,6 +243,45 @@ export class HttpError extends Error {
   }
 }
 
+export async function readTextLimited(
+  response: Response,
+  maxBytes = HTTPS_RESPONSE_MAX_BYTES,
+): Promise<string> {
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new HttpError(`Response exceeds ${maxBytes} byte limit`, 413);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks: Buffer[] = [];
+  let bytesRead = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      bytesRead += chunk.length;
+      if (bytesRead > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new HttpError(`Response exceeds ${maxBytes} byte limit`, 413);
+      }
+      chunks.push(chunk);
+    }
+    return new TextDecoder('utf-8').decode(Buffer.concat(chunks, bytesRead));
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function readJsonLimited<T>(
+  response: Response,
+  maxBytes = HTTPS_RESPONSE_MAX_BYTES,
+): Promise<T> {
+  return JSON.parse(await readTextLimited(response, maxBytes)) as T;
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const HOST_CONCURRENCY: Record<string, number> = { 'boards-api.greenhouse.io': 4 };
@@ -356,14 +395,14 @@ export async function fetchJson<T = unknown>(url: string, timeoutMs = REFRESH.ti
           discardResponseBody(res);
           throw new HttpError(`HTTP ${res.status}`, res.status);
         }
-        return (await res.json()) as T;
+        return await readJsonLimited<T>(res);
       } finally {
         release();
       }
     } catch (err) {
       lastError = err as Error;
       const status = (lastError as HttpError).status;
-      if (status === 404) break;
+      if (status === 404 || status === 413) break;
       if (status === 429 || status === 503) {
         if (attempt === 3) break;
         await sleep(retryDelay ?? [2_000, 5_000, 10_000][attempt] + Math.floor(Math.random() * 501));
@@ -384,7 +423,7 @@ export async function fetchText(url: string, timeoutMs = REFRESH.timeoutMs): Pro
       discardResponseBody(res);
       throw new HttpError(`HTTP ${res.status}`, res.status);
     }
-    return await res.text();
+    return await readTextLimited(res);
   } finally {
     release();
   }
@@ -409,7 +448,7 @@ export async function fetchTextWithHttpsFallback(
       discardResponseBody(response);
       throw new HttpError(`HTTP ${response.status}`, response.status);
     }
-    return { text: await response.text(), url: response.url || url };
+    return { text: await readTextLimited(response), url: response.url || url };
   } catch (error) {
     release();
     if (!shouldRetryOverHttps(error)) throw error;

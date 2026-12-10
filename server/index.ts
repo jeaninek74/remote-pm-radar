@@ -9,6 +9,7 @@ import {
   archiveNonEmployerBoards,
   browserPullAllowsClosure,
   discoveryStatus,
+  employersInFlight,
   emptyCounters,
   ingestBoardResult,
   isRefreshing,
@@ -20,8 +21,8 @@ import {
   stopFollowUps,
 } from './engine/ingest';
 import { runIsOrphaned } from './engine/orphan';
-import { msToNextSlot } from './engine/discovery-budget';
-import { shouldRecycle } from './engine/memory';
+import { msToNextSlot, slotMissed } from './engine/discovery-budget';
+import { memoryLimitBytes, peakToLog, shouldRecycle } from './engine/memory';
 import {
   browserJobsFromPages,
   isBrowserIngestAuthorized,
@@ -63,9 +64,11 @@ const PORT = Number(process.env.PORT ?? 3000);
 const CRON_ENABLED = process.env.ENABLE_CRON === '1';
 const CRON_EXPRESSION = process.env.REFRESH_CRON ?? '*/30 * * * *';
 let shuttingDown = false;
+let memorySampler: NodeJS.Timeout | undefined;
 
 process.once('SIGTERM', () => {
   shuttingDown = true;
+  if (memorySampler) clearInterval(memorySampler);
   stopFollowUps();
   console.log('[shutdown] SIGTERM received; no new refreshes will start');
   process.kill(process.pid, 'SIGTERM');
@@ -775,17 +778,20 @@ async function checkForOrphanedRun(): Promise<void> {
 
 function checkMemoryForRecycle(): void {
   if (shuttingDown || CRON_EXPRESSION !== '*/30 * * * *') return;
-  const { heapUsed } = process.memoryUsage();
+  const { heapUsed, rss } = process.memoryUsage();
   const heapLimit = getHeapStatistics().heap_size_limit;
+  const memoryLimit = memoryLimitBytes();
   if (!shouldRecycle({
     heapUsed,
     heapLimit,
+    rss,
+    memoryLimit,
     refreshing: isRefreshing(),
     discoveryRunning: discoveryStatus().running,
     msToNextSlot: msToNextSlot(Date.now()),
   })) return;
   console.log(
-    `[memory] heap ${(heapUsed / 1024 / 1024).toFixed(1)} MB of ${(heapLimit / 1024 / 1024).toFixed(1)} MB with no sweep running; restarting between sweeps`,
+    `[memory] rss ${(rss / 1024 / 1024).toFixed(1)} MB of ${(memoryLimit / 1024 / 1024).toFixed(1)} MB (heap ${(heapUsed / 1024 / 1024).toFixed(1)} MB of ${(heapLimit / 1024 / 1024).toFixed(1)} MB) with no sweep running; restarting between sweeps`,
   );
   shuttingDown = true;
   stopFollowUps();
@@ -809,18 +815,23 @@ async function main(): Promise<void> {
   // thirty minutes away. If the latest run was interrupted, or no run has started in the last
   // slot, start one now so no half hour is skipped.
   try {
-    const last = await one<{ status: string; finished_epoch: string | null }>(
-      `SELECT status, extract(epoch FROM finished_at)::text AS finished_epoch
+    const last = await one<{ status: string; started_epoch: string | null }>(
+      `SELECT status, extract(epoch FROM started_at)::text AS started_epoch
          FROM refresh_runs ORDER BY id DESC LIMIT 1`,
     );
-    // Missed slot: the default half-hour cadence passed a boundary after the last run finished.
+    // Missed slot: the last completed sweep began before the current half-hour boundary.
     const slotMs = 30 * 60_000;
-    const lastBoundary = Math.floor(Date.now() / slotMs) * slotMs;
+    const nowMs = Date.now();
     const missedSlot =
       CRON_EXPRESSION === '*/30 * * * *' &&
       last?.status === 'completed' &&
-      last.finished_epoch !== null &&
-      Number(last.finished_epoch) * 1000 < lastBoundary;
+      last.started_epoch !== null &&
+      slotMissed({
+        status: last.status,
+        startedMs: Number(last.started_epoch) * 1000,
+        nowMs,
+        slotMs,
+      });
     if (!shuttingDown && CRON_ENABLED && last && (last.status === 'interrupted' || missedSlot)) {
       console.log(`[startup] last run ${last.status}${missedSlot ? ', slot missed' : ''} — starting a catch-up refresh`);
       startRefresh('catch-up')
@@ -865,6 +876,21 @@ async function main(): Promise<void> {
   } else {
     console.log('[cron] scheduled refresh disabled; manual refresh only');
   }
+
+  let lastLoggedPeak = 0;
+  memorySampler = setInterval(() => {
+    if (shuttingDown) return;
+    const { rss, heapUsed, heapTotal, external, arrayBuffers } = process.memoryUsage();
+    const memoryLimit = memoryLimitBytes();
+    const peak = peakToLog(rss, memoryLimit, lastLoggedPeak);
+    lastLoggedPeak = peak.lastLoggedPeak;
+    if (!peak.log) return;
+    const reading = employersInFlight().join(', ') || 'no employers';
+    console.log(
+      `[memory] rss ${(rss / 1024 / 1024).toFixed(1)} MB of ${(memoryLimit / 1024 / 1024).toFixed(1)} MB (heapUsed ${(heapUsed / 1024 / 1024).toFixed(1)} MB, heapTotal ${(heapTotal / 1024 / 1024).toFixed(1)} MB, external ${(external / 1024 / 1024).toFixed(1)} MB, arrayBuffers ${(arrayBuffers / 1024 / 1024).toFixed(1)} MB); reading: ${reading}`,
+    );
+  }, 15_000);
+  memorySampler.unref();
 
   if (CRON_ENABLED) {
     const maintenanceWatchdog = setInterval(() => {

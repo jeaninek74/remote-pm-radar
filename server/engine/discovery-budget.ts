@@ -11,6 +11,20 @@ export function msToNextSlot(now: number): number {
   return nextSlot - now;
 }
 
+export function slotMissed({
+  status,
+  startedMs,
+  nowMs,
+  slotMs = SWEEP_SLOT_MS,
+}: {
+  status: string;
+  startedMs: number;
+  nowMs: number;
+  slotMs?: number;
+}): boolean {
+  return status === 'completed' && startedMs < Math.floor(nowMs / slotMs) * slotMs;
+}
+
 export function discoveryBudget(now: number, budgetMs: number): number | null {
   const timeToSlot = msToNextSlot(now);
   if (timeToSlot < DISCOVERY_START_GUARD_MS) return null;

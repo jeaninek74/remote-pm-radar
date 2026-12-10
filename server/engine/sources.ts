@@ -1,4 +1,11 @@
-import { fetchJson, HttpError, httpsRequest, type HttpsResponse } from './http';
+import {
+  fetchJson,
+  HttpError,
+  httpsRequest,
+  readJsonLimited,
+  readTextLimited,
+  type HttpsResponse,
+} from './http';
 import { REFRESH, RULES } from '../config';
 import { isRoleTitle, searchTerms } from './titles';
 import { fetchCareersPage, jobPostingFrom, type JobPostingLd } from './careers';
@@ -955,7 +962,7 @@ async function ukgSearch(url: string, skip: number, deadline: number): Promise<U
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json() as Promise<UkgSearchResult>;
+  return readJsonLimited<UkgSearchResult>(response);
 }
 
 function ukgDetailFromHtml(html: string): UkgOpportunity | null {
@@ -1113,7 +1120,7 @@ async function ukg(employer: EmployerRow, known?: Set<string>): Promise<BoardFet
     }
     try {
       const response = await directReaderGet(applyUrl, deadline, { Accept: 'text/html,application/xhtml+xml' });
-      const detail = ukgDetailFromHtml(await response.text());
+      const detail = ukgDetailFromHtml(await readTextLimited(response));
       if (!detail?.Title) continue;
       if (!isRoleTitle(detail.Title, undefined, employer)) continue;
       const description = clean(detail.Description);
@@ -1174,7 +1181,7 @@ async function adpPage(
 ): Promise<AdpRequisitionsResponse> {
   if (!await directReaderPause(deadline)) throw new Error('employer budget exceeded');
   const response = await directReaderGet(adpListUrl(coordinates, top, skip), deadline, { Accept: 'application/json' });
-  return adpResponse(await response.json());
+  return adpResponse(await readJsonLimited(response));
 }
 
 function adpUnchangedJob(
@@ -1241,7 +1248,7 @@ async function adp(employer: EmployerRow, known?: Set<string>): Promise<BoardFet
     if (!await directReaderPause(deadline)) { truncated = true; break; }
     try {
       const response = await directReaderGet(adpDetailUrl(coordinates, itemId), deadline, { Accept: 'application/json' });
-      const payload = await response.json() as AdpRequisition | { jobRequisition?: AdpRequisition };
+      const payload = await readJsonLimited<AdpRequisition | { jobRequisition?: AdpRequisition }>(response);
       const detail = 'jobRequisition' in payload && payload.jobRequisition ? payload.jobRequisition : payload as AdpRequisition;
       const merged: AdpRequisition = {
         ...listing,
@@ -1343,7 +1350,7 @@ async function taleoSearch(
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   try {
-    return await response.json() as TaleoSearchResult;
+    return await readJsonLimited<TaleoSearchResult>(response);
   } catch {
     throw new Error('Taleo search response was not JSON');
   }
@@ -1459,7 +1466,7 @@ async function taleo(employer: EmployerRow, known?: Set<string>): Promise<BoardF
   const listUrl = `https://${host}/careersection/rest/jobboard/searchjobs?lang=en&portal=`;
   const page = await directReaderGet(referer, deadline, { Accept: 'text/html,application/xhtml+xml' });
   const cookies = taleoCookies(page);
-  const portal = taleoPortal(await page.text());
+  const portal = taleoPortal(await readTextLimited(page));
   if (!portal) return { jobs: [], ok: false, error: 'Taleo portal id not found', totalListed: 0 };
   const all = new Map<string, TaleoJob>();
   let totalCount = 0;
@@ -1550,7 +1557,7 @@ async function taleo(employer: EmployerRow, known?: Set<string>): Promise<BoardF
         Accept: 'text/html,application/xhtml+xml',
         Referer: referer,
       });
-      const html = await response.text();
+      const html = await readTextLimited(response);
       const description = taleoDescription(html);
       const postedAt = taleoPostedAt(listing) ?? taleoDetailPostedAt(html);
       const salary = pickSalary(description, 'Taleo posting');
@@ -1606,7 +1613,7 @@ async function successfactors(employer: EmployerRow, known?: Set<string>): Promi
   let feed: ReturnType<typeof parseSuccessFactorsFeed>;
   try {
     const response = await directReaderGet(`https://${host}/sitemap.xml`, deadline, { Accept: 'application/rss+xml,application/xml,text/xml,*/*' });
-    feed = parseSuccessFactorsFeed(await response.text());
+    feed = parseSuccessFactorsFeed(await readTextLimited(response));
   } catch (error) {
     if (Date.now() >= deadline) return { jobs: [], ok: true, totalListed: 0, truncated: true };
     throw error;
@@ -1632,7 +1639,7 @@ async function successfactors(employer: EmployerRow, known?: Set<string>): Promi
     }
     try {
       const response = await directReaderGet(applyUrl, deadline, { Accept: 'text/html,application/xhtml+xml' });
-      const datePosted = successFactorsDatePosted(await response.text());
+      const datePosted = successFactorsDatePosted(await readTextLimited(response));
       const description = clean(item.description);
       const salary = pickSalary(description, 'SAP SuccessFactors posting');
       jobs.push({
@@ -1708,7 +1715,7 @@ async function neogov(employer: EmployerRow, known?: Set<string>): Promise<Board
   let items: ReturnType<typeof parseNeogovFeed>;
   try {
     const response = await directReaderGet(feedUrl, deadline, { Accept: 'application/rss+xml,application/xml,text/xml,*/*' });
-    items = parseNeogovFeed(await response.text());
+    items = parseNeogovFeed(await readTextLimited(response));
   } catch (error) {
     if (Date.now() >= deadline) return { jobs: [], ok: true, totalListed: 0, truncated: true };
     throw error;
@@ -1888,7 +1895,7 @@ async function phenom(employer: EmployerRow, known?: Set<string>): Promise<Board
   const seen = new Set<string>();
   try {
     const page = await directReaderGet(pageUrl, deadline, { Accept: 'text/html,application/xhtml+xml' });
-    const config = parsePhenomConfig(await page.text(), page.url || pageUrl);
+    const config = parsePhenomConfig(await readTextLimited(page), page.url || pageUrl);
     if (!config) return { jobs, ok: false, error: 'Phenom page configuration not found', totalListed: 0 };
     if (!phenomEndpointMatchesPageHost(config.widgetApiEndpoint, config.pageHost)) {
       return {
@@ -1914,7 +1921,7 @@ async function phenom(employer: EmployerRow, known?: Set<string>): Promise<Board
         locale: config.locale,
         pageName: config.pageName,
       }, {}, config.pageHost);
-      const parsed = parsePhenomResponse(await response.json());
+      const parsed = parsePhenomResponse(await readJsonLimited(response));
       if (from === 0) totalHits = parsed.totalHits;
       for (const item of parsed.jobs) {
         const externalId = item.jobSeqNo || item.jobId;
@@ -1951,7 +1958,7 @@ async function phenom(employer: EmployerRow, known?: Set<string>): Promise<Board
             { Accept: 'text/html,application/xhtml+xml' },
             config.pageHost,
           );
-          detail = jobPostingFrom(await detailResponse.text());
+          detail = jobPostingFrom(await readTextLimited(detailResponse));
         } catch {
           if (Date.now() >= deadline) detailsTruncated = true;
         }
@@ -2197,7 +2204,7 @@ export function isRetryableBoardError(err: unknown): boolean {
   if (err instanceof WorkdayMaintenance) return true;
   const message = (err as Error)?.message ?? '';
   const status = (err as { status?: number })?.status ?? Number(/\b(429|5\d\d)\b/.exec(message)?.[1] ?? 0);
-  if (status === 429 || status >= 500) return true;
+  if (status === 413 || status === 429 || status >= 500 || /byte limit/i.test(message)) return true;
   return /abort|timeout|timed out|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|EPIPE|ECONNABORTED|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|socket hang up|fetch failed|maintenance/i.test(message);
 }
 

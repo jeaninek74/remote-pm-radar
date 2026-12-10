@@ -1,3 +1,4 @@
+import { HttpError } from '../server/engine/http';
 import { isRetryableBoardError, workdayDetailClosed, workdayStoredKeyNeedsRecheck } from '../server/engine/sources';
 
 let failures = 0;
@@ -16,6 +17,12 @@ check('500 S22 is not confirmed closed', !workdayDetailClosed(500, { errorCode: 
 check('200 live response is not confirmed closed', !workdayDetailClosed(200, { jobPostingInfo: {} }));
 check('network unreachable errors are retryable',
   isRetryableBoardError(new Error('connect ENETUNREACH 1.2.3.4:443')));
+check('413 response-size errors are retryable',
+  isRetryableBoardError(new HttpError('Response exceeds 20971520 byte limit', 413)));
+check('HTTPS byte-limit errors are retryable',
+  isRetryableBoardError(new Error('HTTPS response exceeds 20971520 byte limit')));
+check('404 board errors are not retryable',
+  !isRetryableBoardError(new HttpError('Not found (404)', 404)));
 
 const collectedKey = 'Workday:/job/London-GBR/Regional-Real-Estate-Portfolio-Manager_REQ545119';
 const collectedKeys = new Set([`Workday:${collectedKey.slice('Workday:'.length)}`.slice(0, 190)]);

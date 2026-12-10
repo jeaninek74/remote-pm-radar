@@ -1,4 +1,5 @@
 import { USER_AGENT } from '../config';
+import { readTextLimited } from './http';
 
 export interface IcimsJobUrl {
   id: string;
@@ -92,7 +93,7 @@ export async function fetchIcimsText(url: string, host: string, timeoutMs: numbe
       continue;
     }
     if (!response.ok) throw new Error(`iCIMS HTTP ${response.status}`);
-    return response.text();
+    return readTextLimited(response);
   }
   throw new Error('iCIMS redirect limit exceeded');
 }

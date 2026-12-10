@@ -15,6 +15,7 @@ FROM node:22-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV MALLOC_ARENA_MAX=2
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
@@ -22,4 +23,4 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
-CMD ["node", "--max-old-space-size=320", "dist/server.js"]
+CMD ["node", "--max-old-space-size=256", "dist/server.js"]
