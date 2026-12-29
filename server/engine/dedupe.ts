@@ -6,12 +6,31 @@ export interface DedupeRow {
   job_key: string;
   company: string;
   title: string;
+  apply_url?: string | null;
   requisition_id?: string | null;
   posted_at?: string | null;
   app_status?: string | null;
   link_type?: string | null;
   bucket?: string | null;
   bucket_reason?: string | null;
+}
+
+const REMOTE_TITLE_SUFFIX = /\b(?:fully\s+remote|100%\s+remote|us\s+remote|u\.s\.?\s+remote|remote)\b/gi;
+
+function isTrackedStatus(status?: string | null): boolean {
+  return Boolean(status) && status !== 'Not Applied';
+}
+
+function normalizedApplyUrl(url?: string | null): string | null {
+  const raw = url?.trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const path = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.host.toLowerCase()}${path.toLowerCase()}`;
+  } catch {
+    return null;
+  }
 }
 
 export function sharedBoardPostingKey(
@@ -50,10 +69,25 @@ export function sharedBoardPostingKey(
 export function dedupeKeys(row: DedupeRow): string[] {
   const local = row.bucket === 'local'
     || (row.bucket === 'queue' && row.bucket_reason?.startsWith('Nearby on-site/hybrid — '));
-  const keys = [`${local ? 'local|' : ''}${companyKey(row.company)}::${titleKey(row.title)}`];
+  const comp = companyKey(row.company);
+  const tKey = titleKey(row.title);
+  const baseKey = `${comp}::${tKey}`;
+  const keys = [`${local ? 'local|' : ''}${baseKey}`];
+  const strippedTitleKey = titleKey(row.title.replace(REMOTE_TITLE_SUFFIX, ' '));
+  if (strippedTitleKey && strippedTitleKey !== tKey) {
+    keys.push(`${local ? 'local|' : ''}${comp}::${strippedTitleKey}`);
+  }
+  if (isTrackedStatus(row.app_status)) {
+    keys.push(baseKey, `local|${baseKey}`);
+    if (strippedTitleKey && strippedTitleKey !== tKey) {
+      keys.push(`${comp}::${strippedTitleKey}`, `local|${comp}::${strippedTitleKey}`);
+    }
+  }
+  const urlKey = normalizedApplyUrl(row.apply_url);
+  if (urlKey) keys.push(`url:${urlKey}`);
   const postingKey = sharedBoardPostingKey(row.job_key, row.company, row.requisition_id, row.title, row.posted_at);
   if (postingKey) keys.push(postingKey);
-  return keys;
+  return [...new Set(keys)];
 }
 
 /** Rows arrive pre-sorted in winner-priority order. */

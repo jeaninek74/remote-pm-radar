@@ -32,6 +32,8 @@ const HOST_PATTERNS: Record<HarvestAts, string[]> = {
   workable: ['apply.workable.com/*'],
   smartrecruiters: ['jobs.smartrecruiters.com/*', 'careers.smartrecruiters.com/*'],
   recruitee: ['*.recruitee.com/*'],
+  bamboohr: ['*.bamboohr.com/careers*'],
+  rippling: ['ats.rippling.com/*'],
 };
 
 interface CrawlInfo {

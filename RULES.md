@@ -56,7 +56,9 @@ Additional standing instructions:
 | --- | --- |
 | Nontechnical titles (86) | 86 / 86 recognised |
 | Technical titles (46) | 46 / 46 recognised |
-| Non-PM roles that must stay out (9) | 9 / 9 rejected |
+| Non-PM roles that must stay out (70) | 70 / 70 rejected |
+
+Standalone non-PM operations roles (Sales/Revenue/GTM/People/Payroll/Design/Web/Privacy/Compliance/Warehouse/Retail/BPO/Claims/Pharmacy/Client/Product Operations) and standalone procurement/buyer/supply-chain/contracts roles without a Project/Program Manager title are excluded; narrow PM-adjacent operations titles (Business Operations, Strategy & Operations, plain Operations Manager/Director, Chief of Staff) require project or program responsibilities in the posting description (29 Dec 2026).
 
 Re-run it after any change to `server/engine/titles.ts`.
 

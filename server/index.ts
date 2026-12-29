@@ -7,7 +7,9 @@ import { healthCheck, migrate, q, refreshLockHeldElsewhere, one } from './db';
 import { APP, REFRESH, RULES } from './config';
 import {
   archiveNonEmployerBoards,
+  archiveNonRoleJobs,
   browserPullAllowsClosure,
+  dedupeJobs,
   discoveryStatus,
   employersInFlight,
   emptyCounters,
@@ -804,6 +806,9 @@ async function main(): Promise<void> {
   console.log(
     `[startup] deactivated ${archivedAggregators.employers} aggregator employers and archived ${archivedAggregators.jobs} jobs`,
   );
+  const archivedNonRole = await archiveNonRoleJobs();
+  const dedupedOnBoot = await dedupeJobs();
+  console.log(`[startup] archived ${archivedNonRole} non-PM jobs and deduplicated ${dedupedOnBoot} rows`);
   await markInterruptedRuns();
 
   // Seeding is idempotent (ON CONFLICT DO NOTHING) and runs on every boot so a

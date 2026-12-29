@@ -48,11 +48,23 @@ check('reject unknown ATS host', extractBoardSlug('https://jobs.example.com/acme
 check('reject malformed URL', extractBoardSlug('not a URL') === null);
 check('reject invalid slug characters', extractBoardSlug('https://jobs.lever.co/acme%2Fother') === null);
 
+check('extract bamboohr from https://BoltData.bamboohr.com/careers/38', (() => {
+  const c = extractBoardSlug('https://BoltData.bamboohr.com/careers/38');
+  return c?.ats === 'bamboohr' && c.slug === 'boltdata';
+})());
+check('extract rippling from https://ats.rippling.com/en-US/bamboo-health-careers/jobs', (() => {
+  const c = extractBoardSlug('https://ats.rippling.com/en-US/bamboo-health-careers/jobs');
+  return c?.ats === 'rippling' && c.slug === 'bamboo-health-careers';
+})());
 check('validate a board-candidate batch', isBoardCandidatePayload({
-  candidates: [{ ats: 'greenhouse', slug: 'example-board', source: 'CC-MAIN-2026-47' }],
+  candidates: [
+    { ats: 'greenhouse', slug: 'example-board', source: 'CC-MAIN-2026-47' },
+    { ats: 'bamboohr', slug: 'boltdata', source: 'CC-MAIN-2026-51' },
+    { ats: 'rippling', slug: 'bamboo-health-careers', source: 'CC-MAIN-2026-51' },
+  ],
 }));
 check('reject unsupported ATS in payload', !isBoardCandidatePayload({
-  candidates: [{ ats: 'bamboohr', slug: 'example-board', source: 'CC-MAIN-2026-47' }],
+  candidates: [{ ats: 'taleo', slug: 'example-board', source: 'CC-MAIN-2026-47' }],
 }));
 check('reject invalid payload slug', !isBoardCandidatePayload({
   candidates: [{ ats: 'lever', slug: '../example', source: 'CC-MAIN-2026-47' }],

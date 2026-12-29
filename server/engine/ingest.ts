@@ -1593,6 +1593,9 @@ async function executeRun(
     }
 
     // --- Post-processing ---------------------------------------------------
+    await progress('Rechecking job titles');
+    counters.archived += await archiveNonRoleJobs();
+
     await progress('Removing duplicates');
     counters.duplicates += await dedupeJobs();
 
@@ -1734,16 +1737,45 @@ async function executeRun(
 
 /* ------------------------------------------------------------ post-processors */
 
-async function dedupeJobs(): Promise<number> {
+export async function archiveNonRoleJobs(): Promise<number> {
+  const rows = await q<{ id: number; title: string; black_owned: boolean | null }>(
+    `SELECT j.id, j.title, e.black_owned
+       FROM jobs j
+       LEFT JOIN employers e ON e.id = j.employer_id
+      WHERE j.bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')`,
+  );
+  const badIds: number[] = [];
+  for (const row of rows) {
+    if (!isRoleTitle(row.title, undefined, { black_owned: row.black_owned })) {
+      badIds.push(row.id);
+    }
+  }
+  if (!badIds.length) return 0;
+  const archived = await q<{ id: number }>(
+    `UPDATE jobs
+        SET bucket = 'archived',
+            bucket_reason = 'No longer qualifies: title is outside the tracked roles.',
+            updated_at = now()
+      WHERE id = ANY($1::int[])
+      RETURNING id`,
+    [badIds],
+  );
+  return archived.length;
+}
+
+export async function dedupeJobs(): Promise<number> {
   const rows = await q<DedupeRow>(
-    // Winner order: a role the user is tracking, then an employer link, then the most useful
-    // bucket (a salary tab beats Pay not published beats the queue), then the oldest posting.
-    `SELECT id, job_key, company, title, requisition_id, posted_at::text, app_status, link_type, bucket, bucket_reason
+    // Winner order: a role the user is tracking (even if previously archived, so a Viewed or
+    // Applied role never re-enters the main review cycle when re-posted), then an employer link,
+    // then the most useful bucket (a salary tab beats Pay not published beats the queue), then
+    // the oldest posting.
+    `SELECT id, job_key, company, title, apply_url, requisition_id, posted_at::text, app_status, link_type, bucket, bucket_reason
        FROM jobs
       WHERE bucket IN ('tab0','tab1','tab2','local','unsalaried','queue')
+         OR (app_status IS NOT NULL AND app_status <> 'Not Applied')
       ORDER BY (app_status IS NOT NULL AND app_status <> 'Not Applied') DESC,
                (link_type = 'employer') DESC,
-               CASE bucket WHEN 'tab2' THEN 0 WHEN 'tab1' THEN 1 WHEN 'tab0' THEN 2 WHEN 'local' THEN 3 WHEN 'unsalaried' THEN 4 ELSE 5 END,
+               CASE bucket WHEN 'tab2' THEN 0 WHEN 'tab1' THEN 1 WHEN 'tab0' THEN 2 WHEN 'local' THEN 3 WHEN 'unsalaried' THEN 4 WHEN 'queue' THEN 5 ELSE 6 END,
                posted_at ASC NULLS LAST, id ASC`,
   );
   const losers = duplicateLosers(rows);

@@ -13,18 +13,23 @@ import { HowTo } from './components/HowTo';
 import { buildIdFromDocument, reloadIfBuildChanged } from './buildVersion';
 import { compareJobsByPostedDate } from './job-sort';
 
-type TabKey = 'tab0' | 'tab1' | 'tab2' | 'local' | 'queue' | 'archive' | 'employers' | 'history';
+type TabKey = 'tab0' | 'tab1' | 'tab2' | 'local' | 'tracked' | 'queue' | 'archive' | 'employers' | 'history';
 
 const TAB_LABELS: Record<TabKey, string> = {
   tab0: '$90K–$110K',
   tab1: '$110K–$150K',
   tab2: '$150K+',
   local: 'Near Lake Elsinore',
+  tracked: 'Tracked',
   queue: 'Needs verification',
   archive: 'Archived',
   employers: 'Employer database',
   history: 'Refresh history',
 };
+
+function isTrackedJob(job: Job): boolean {
+  return Boolean(job.appStatus) && job.appStatus !== 'Not Applied';
+}
 
 export default function App() {
   const [boot, setBoot] = useState<Bootstrap | null>(null);
@@ -48,6 +53,7 @@ export default function App() {
   const lastRunKeyRef = useRef<string | null>(null);
   const buildIdRef = useRef<string | null>(null);
   const pendingSavesRef = useRef(0);
+  const pendingTrackRef = useRef(new Map<number, { appStatus: string; appliedAt?: string | null }>());
   if (buildIdRef.current === null) buildIdRef.current = buildIdFromDocument(document);
   const saveTrackingWhilePending = useCallback(async (id: number, patch: Record<string, string | null>) => {
     pendingSavesRef.current += 1;
@@ -92,14 +98,22 @@ export default function App() {
       ? `${latestRun.id}:${latestRun.status}:${latestRun.finishedAt ?? ''}`
       : null;
     setBoot(bootstrap);
-    setJobs(jobPayload.jobs);
+    const mergedJobs = pendingTrackRef.current.size
+      ? jobPayload.jobs.map((job) => {
+        const override = pendingTrackRef.current.get(job.id);
+        return override
+          ? { ...job, appStatus: override.appStatus, ...(override.appliedAt !== undefined ? { appliedAt: override.appliedAt } : {}) }
+          : job;
+      })
+      : jobPayload.jobs;
+    setJobs(mergedJobs);
     // Land on a tab that actually has roles instead of an empty first impression.
     setTab((current) => {
       if (current !== 'tab1') return current;
-      const hasTab1 = jobPayload.jobs.some((job) => job.bucket === 'tab1');
-      const hasTab2 = jobPayload.jobs.some((job) => job.bucket === 'tab2');
+      const hasTab1 = mergedJobs.some((job) => job.bucket === 'tab1' && !isTrackedJob(job));
+      const hasTab2 = mergedJobs.some((job) => job.bucket === 'tab2' && !isTrackedJob(job));
       if (!hasTab1 && hasTab2) return 'tab2';
-      if (!hasTab1 && jobPayload.jobs.some((job) => job.bucket === 'tab0')) return 'tab0';
+      if (!hasTab1 && mergedJobs.some((job) => job.bucket === 'tab0' && !isTrackedJob(job))) return 'tab0';
       return current;
     });
     setRefreshing(bootstrap.refreshing);
@@ -226,11 +240,14 @@ export default function App() {
 
   const handleStatus = useCallback(async (id: number, status: string) => {
     const previous = jobs;
+    pendingTrackRef.current.set(id, { appStatus: status });
     setJobs((current) => current.map((job) => (job.id === id ? { ...job, appStatus: status } : job)));
     try {
       const result = await saveTrackingWhilePending(id, { appStatus: status });
+      pendingTrackRef.current.delete(id);
       setJobs((current) => current.map((job) => (job.id === id ? result.job : job)));
     } catch {
+      pendingTrackRef.current.delete(id);
       setJobs(previous);
       notify('Could not save that status — try again.', true);
     }
@@ -246,16 +263,19 @@ export default function App() {
     if (status === 'Applied') patch.appliedAt = new Date().toLocaleDateString('en-CA');
     if (status === 'Not Applied' || status === 'Viewed') patch.appliedAt = null;
     const before = jobs.find((job) => job.id === id);
+    pendingTrackRef.current.set(id, { appStatus: status, appliedAt: patch.appliedAt ?? null });
     setJobs((current) => current.map((job) => (job.id === id ? { ...job, appStatus: status, appliedAt: patch.appliedAt ?? null } : job)));
     const entry = trackChain.current.get(id) ?? { seq: 0, tail: Promise.resolve() };
     const seq = entry.seq + 1;
     const tail = entry.tail.then(() => saveTrackingWhilePending(id, patch)).then(
       (result) => {
         if (trackChain.current.get(id)?.seq !== seq) return;
+        pendingTrackRef.current.delete(id);
         setJobs((current) => current.map((job) => (job.id === id ? result.job : job)));
       },
       () => {
         if (trackChain.current.get(id)?.seq !== seq) return;
+        pendingTrackRef.current.delete(id);
         if (before) setJobs((current) => current.map((job) => (job.id === id ? before : job)));
         notify('Could not save that — try again.', true);
       },
@@ -268,8 +288,10 @@ export default function App() {
   }, []);
 
   const tabJobs = useMemo(() => {
-    const bucket = tab === 'tab0' ? 'tab0' : tab === 'tab1' ? 'tab1' : tab === 'tab2' ? 'tab2' : tab === 'local' ? 'local' : tab === 'queue' ? 'queue' : 'archived';
-    return jobs.filter((job) => job.bucket === bucket);
+    if (tab === 'tracked') return jobs.filter(isTrackedJob);
+    if (tab === 'archive') return jobs.filter((job) => job.bucket === 'archived' && !isTrackedJob(job));
+    const bucket = tab === 'tab0' ? 'tab0' : tab === 'tab1' ? 'tab1' : tab === 'tab2' ? 'tab2' : tab === 'local' ? 'local' : 'queue';
+    return jobs.filter((job) => job.bucket === bucket && !isTrackedJob(job));
   }, [jobs, tab]);
 
   const visibleJobs = useMemo(() => {
@@ -320,12 +342,13 @@ export default function App() {
   const selected = jobs.find((job) => job.id === selectedId) ?? null;
 
   const counts = useMemo(() => ({
-    tab0: jobs.filter((job) => job.bucket === 'tab0').length,
-    tab1: jobs.filter((job) => job.bucket === 'tab1').length,
-    tab2: jobs.filter((job) => job.bucket === 'tab2').length,
-    local: jobs.filter((job) => job.bucket === 'local').length,
-    queue: jobs.filter((job) => job.bucket === 'queue').length,
-    archive: jobs.filter((job) => job.bucket === 'archived').length,
+    tab0: jobs.filter((job) => job.bucket === 'tab0' && !isTrackedJob(job)).length,
+    tab1: jobs.filter((job) => job.bucket === 'tab1' && !isTrackedJob(job)).length,
+    tab2: jobs.filter((job) => job.bucket === 'tab2' && !isTrackedJob(job)).length,
+    local: jobs.filter((job) => job.bucket === 'local' && !isTrackedJob(job)).length,
+    tracked: jobs.filter(isTrackedJob).length,
+    queue: jobs.filter((job) => job.bucket === 'queue' && !isTrackedJob(job)).length,
+    archive: jobs.filter((job) => job.bucket === 'archived' && !isTrackedJob(job)).length,
     employers: employers.length || boot?.stats.employersTracked || 0,
     history: runs.length || boot?.runs.length || 0,
   }), [jobs, employers.length, boot, runs.length]);
@@ -346,6 +369,14 @@ export default function App() {
   }
 
   const emptyState = () => {
+    if (tab === 'tracked') {
+      return (
+        <div className="empty">
+          <h3>No tracked roles yet</h3>
+          <p>Roles marked Interested, Viewed, Applied, or later stay here and never return to the main review tabs.</p>
+        </div>
+      );
+    }
     if (tab === 'local') {
       return (
         <div className="empty">

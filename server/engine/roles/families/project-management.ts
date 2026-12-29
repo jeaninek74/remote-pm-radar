@@ -9,23 +9,17 @@ import { BOTH, type RoleFamily } from '../types';
  * PMO/delivery and construction/infrastructure delivery.
  */
 
-const LEADS = String.raw`(?:project|program|programme|portfolio|pmo|delivery|implementation|transformation|integration|deployment|onboarding|migration|pmo operations)`;
-const RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|principal|consultant|specialist|coordinator|administrator|supervisor)`;
-const OPERATIONS_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|supervisor|administrator|executive|vp|vice president|president)`;
-const OPERATIONS_TECHNICAL_PREFIX = String.raw`(?<!\b(?:it|network|security|cyber|cloud|data|database|devops|dev|technical|technology|systems?|infrastructure|platform|noc|soc|site reliability|data center|server|production support)\s+)`;
-const OPERATIONS_QUALIFIERS = String.raw`(?:[a-z][a-z-]*[\s,&/-]+){0,3}`;
-const PROCUREMENT_LEADS = String.raw`(?:procurement|purchasing|sourcing|strategic sourcing|supply chain|vendor|vendor management|supplier|supplier management|category|commodity)`;
-const PROCUREMENT_RANKS = String.raw`(?:manager|management|director|lead|leader|head|officer|specialist|administrator|analyst|coordinator|supervisor|agent|executive|vp|vice president|partner|buyer|negotiator|consultant|professional)`;
+const LEADS = String.raw`(?:project|program|programme|portfolio|pmo|delivery|implementation|transformation|migration|pmo operations)`;
+const RANKS = String.raw`(?:manager|director|lead|leader|head|officer|principal|consultant|vp|vice president)`;
 
-const SEARCH_LEADS = ['project', 'program', 'programme', 'portfolio', 'pmo', 'delivery', 'implementation', 'transformation', 'integration', 'deployment', 'onboarding', 'migration'];
-const SEARCH_RANKS = ['manager', 'management', 'director', 'lead', 'coordinator', 'consultant', 'specialist', 'officer', 'principal'];
+const SEARCH_LEADS = ['project', 'program', 'programme', 'portfolio', 'pmo', 'delivery', 'implementation', 'transformation', 'migration'];
+const SEARCH_RANKS = ['manager', 'director', 'lead', 'consultant', 'officer', 'principal'];
 const SEARCH_EXTRA = [
   'technical program manager', 'technical project manager', 'senior project manager', 'senior program manager',
   'it project manager', 'it program manager', 'program management office', 'project management office',
   'chief of staff', 'business operations manager', 'change manager', 'change management', 'operational excellence',
   'operations manager', 'director of operations', 'operations director', 'head of operations',
-  'business operations', 'strategy and operations', 'clinical operations manager',
-  'healthcare operations manager', 'marketing operations manager',
+  'business operations', 'strategy and operations',
   'strategic initiatives', 'continuous improvement', 'agile delivery',
   'customer implementation', 'clinical program manager', 'construction project manager',
   'capital projects', 'infrastructure program manager', 'epic project manager', 'erp project manager',
@@ -35,11 +29,6 @@ const SEARCH_EXTRA = [
   'Release Manager', 'Construction Manager', 'Capital Projects Manager', 'Project Scheduler',
   'Planner Scheduler', 'Project Analyst', 'Program Analyst', 'Management Analyst', 'Clinical Trial Manager',
   'Study Manager', 'Grants Manager', 'Process Improvement Manager', 'Governance Manager',
-  'Procurement Manager', 'Procurement Director', 'Director of Procurement', 'Procurement Specialist',
-  'Procurement Analyst', 'Chief Procurement Officer', 'Purchasing Manager', 'Purchasing Agent', 'Buyer',
-  'Senior Buyer', 'Sourcing Manager', 'Strategic Sourcing Manager', 'Sourcing Specialist', 'Category Manager',
-  'Contracts Manager', 'Contract Specialist', 'Contracts Administrator', 'Supply Chain Manager',
-  'Supply Chain Director', 'Supply Chain Analyst', 'Vendor Manager', 'Vendor Management', 'Supplier Manager',
 ];
 
 /** The 86 nontechnical titles named in Jeanine's master prompt (§3). Every one is searched and recognised. */
@@ -124,35 +113,26 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
   searchTerms: buildSearchTerms(),
 
   titlePatterns: [
-    // "Project Manager", "Senior Program Manager", "Technical Project Management"
+    // "Project Manager", "Senior Program Manager", "Technical Program Director"
     new RegExp(String.raw`\b${LEADS}\b[\s,\-/]+(?:[a-z&,\- ]{0,28}?)\b${RANKS}\b`, 'i'),
     // "Manager, Project Management", "Director of Program Management", "Head of PMO"
     new RegExp(String.raw`\b${RANKS}\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)\b${LEADS}\b`, 'i'),
-    new RegExp(String.raw`${OPERATIONS_TECHNICAL_PREFIX}\boperations\s+${OPERATIONS_RANKS}\b`, 'i'),
-    new RegExp(String.raw`\b${OPERATIONS_RANKS}\b[\s,\-]*(?:of\s+)?${OPERATIONS_QUALIFIERS}${OPERATIONS_TECHNICAL_PREFIX}\boperations\b`, 'i'),
-    new RegExp(String.raw`${OPERATIONS_QUALIFIERS}${OPERATIONS_TECHNICAL_PREFIX}\boperations\s+${OPERATIONS_RANKS}\b`, 'i'),
-    /\bchief operating officer\b/i,
-    /\bcoo\b/i,
     /\bpmo\b/i,
     /\bprogram management office\b/i,
     /\bproject management office\b/i,
-    /\bchief of staff\b/i,
     /\btransformation (?:lead|manager|director)\b/i,
     /\bchange management (?:lead|manager|director)\b/i,
     /\boperational excellence (?:manager|lead|director)\b/i,
     /\bstrategic initiatives (?:manager|lead|director)\b/i,
     /\bcontinuous improvement (?:manager|lead|director)\b/i,
-    new RegExp(String.raw`(?<!\btalent\s+)\b${PROCUREMENT_LEADS}\b[\s,\-/&]+(?:[a-z&,\- ]{0,20}?)\b${PROCUREMENT_RANKS}\b`, 'i'),
-    /(?<!\b(?:talent|customer|user|land|data|merger|mergers|m&a|real estate|client|patient|donor|member|audience|growth|digital|and)\s+)\bacquisitions?\s+(?:program\s+)?(?:specialist|analyst|manager|officer|director|lead|professional)\b/i,
-    new RegExp(String.raw`\b(?:manager|director|head|vp|vice president|chief|lead|specialist|analyst)\b[\s,\-]*(?:of\s+)?(?:[a-z&,\- ]{0,20}?)(?<!\btalent\s+)\b(?:procurement|purchasing|strategic sourcing|sourcing|supply chain|vendor management|supplier management|contracts)\b`, 'i'),
-    /\bchief procurement officer\b/i,
-    /(?<!\b(?:media|space|ad|advertising|programmatic|home|time)\s+)\bbuyer\b(?!'?s\s+agent)/i,
-    /\bpurchasing agent\b/i,
-    /\bpurchaser\b/i,
-    /\bcontracts?\s+(?:management\s+)?(?:manager|director|lead|specialist|administrator|analyst|coordinator|officer|negotiator|professional|supervisor|consultant)\b/i,
   ],
 
   projectEvidenceTitles: [
+    /\bchief of staff\b/i,
+    /\b(?:business operations|strategy\s*(?:&|and)\s*operations)\s+(?:manager|director|lead|leader)\b/i,
+    /\b(?:manager|director|head|lead|vp|vice president)\b[\s,\-]+(?:of\s+)?(?:business operations|strategy\s*(?:&|and)\s*operations)\b/i,
+    /^(?:senior\s+|sr\.?\s+|lead\s+|principal\s+|remote\s+)?operations\s+(?:manager|director)\b/i,
+    /^(?:director|head|vp|vice president)\s+(?:of\s+)?operations\b/i,
     /\bengagement (?:manager|lead|leader|director)\b/i,
     /\binitiatives? (?:lead|leader|manager|director)\b/i,
     /\b(?:launch|rollout|roll-out|transition) (?:manager|lead|leader|director)\b/i,
@@ -166,7 +146,7 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
     /\bcapital (?:projects?|improvements?) (?:manager|director|lead)\b/i,
     /\bproject scheduler\b/i,
     /\bplanner\s*[\/&-]?\s*scheduler\b/i,
-    /\b(?:project|program|programme) analyst\b/i,
+    /\b(?:project|program|programme) (?:analyst|coordinator)\b/i,
     /\bmanagement analyst\b/i,
     /\bclinical (?:trial|study|research) manager\b/i,
     /\bstudy manager\b/i,
@@ -177,14 +157,16 @@ export const PROJECT_MANAGEMENT: RoleFamily = {
 
   disqualifiers: [
     /\b(software|backend|frontend|full[- ]stack|data|machine learning|ml|platform|infrastructure|network|security|cloud|devops|qa|test|systems|hardware|electrical|mechanical|civil|project|field|site|construction) engineer\b/i,
-    /\b(developer|programmer|architect|scientist|researcher|designer|accountant|bookkeeper|attorney|lawyer|paralegal|nurse|physician|therapist|pharmacist|electrician|plumber|welder|carpenter|estimator|superintendent|technician|recruiter|sourcer|account executive|sales representative|sales manager|business development representative|customer support representative|service desk|help desk)\b/i,
+    /\b(developer|programmer|architect|scientist|researcher|designer|accountant|bookkeeper|attorney|lawyer|paralegal|nurse|physician|therapist|pharmacist|electrician|plumber|welder|carpenter|estimator|superintendent|technician|recruiter|sourcer|account executive|account manager|product marketing manager|sales representative|sales manager|business development representative|customer support representative|service desk|help desk)\b/i,
     /(?<!\bof\s+(?:the\s+)?(?:general\s+)?)\bcounsel\b(?!(?:'s)?\s+office)/i,
-    /\b(assistant|intern|apprentice)\b/i,
+    /\b(assistant|intern|apprentice|working student|management trainee)\b/i,
+    /\b(sales|revenue|rev|gtm|go[- ]to[- ]market|people|talent|payroll|benefits|hr|design|product|web|privacy|compliance|claims|pharmacy|pharmacovigilance|labeling|nutrition|bpo|call center|warehouse|retail|store|field|fleet|transportation|cx|customer support|client|partner|renewals|commercial|loan|servicing|executive|local expansion|it|network|security|cyber|cloud|data|database|devops|technical|technology|systems?|infrastructure|platform|noc|soc) operations\b/i,
+    /\b(program controller|program evaluation|business intelligence|operations analytics|power delivery|client onboarding|management support|project support|program support|operations supervisor)\b/i,
   ],
 
-  // Lending, trust and investment "portfolio managers" manage money, not projects.
+  // Lending, trust, real-estate, client and investment "portfolio" roles manage money/accounts, not projects.
   hardExclusions: [
-    /\b(commercial|trust|loan|lending|credit|investment|wealth|asset|mortgage|real estate|client|insurance|equity|fixed income|fund) portfolio manager\b/i,
+    /\b(commercial|cre|trust|loan|lending|credit|investment|wealth|asset|mortgage|real estate|client|insurance|equity|fixed income|fund|science) portfolio (?:manager|specialist|coordinator|director|lead)\b/i,
   ],
 
   disqualifiedAllow: /\b(project manager|program manager|programme manager|project director|program director|pmo (?:manager|director|lead)|portfolio manager|project management)\b/i,
