@@ -21,13 +21,29 @@ function isTrackedStatus(status?: string | null): boolean {
   return Boolean(status) && status !== 'Not Applied';
 }
 
+const TRACKING_QUERY_PARAMS = new Set([
+  'utm', 'source', 'src', 'ref', 'referrer', 'fbclid', 'gclid', 'mc_cid', 'mc_eid',
+  'rx_source', 'rx_medium', 'rx_campaign', 'rx_job', 'rx_ch', 'rx_p',
+  'lever-source', 'lever-origin', 'lever-via', 'gh_src', 'ashby_jid',
+]);
+
 function normalizedApplyUrl(url?: string | null): string | null {
   const raw = url?.trim();
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
     const path = parsed.pathname.replace(/\/+$/, '');
-    return `${parsed.host.toLowerCase()}${path.toLowerCase()}`;
+    const keptParams: [string, string][] = [];
+    for (const [k, v] of parsed.searchParams.entries()) {
+      const key = k.toLowerCase();
+      if (key.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(key)) continue;
+      keptParams.push([key, v.trim().toLowerCase()]);
+    }
+    keptParams.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+    const query = keptParams.length
+      ? `?${keptParams.map(([k, v]) => `${k}=${v}`).join('&')}`
+      : '';
+    return `${parsed.host.toLowerCase()}${path.toLowerCase()}${query}`;
   } catch {
     return null;
   }

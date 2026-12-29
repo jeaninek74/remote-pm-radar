@@ -116,6 +116,13 @@ const sameUrlRepost = duplicateLosers([
 check('archived Applied row suppresses duplicate sharing the same apply_url',
   sameUrlRepost.size === 1 && sameUrlRepost.get(57) === 56);
 
+const distinctUkgOpenings = duplicateLosers([
+  { ...row(58, 'Acme Health', 'Project Manager', 'ukg:acme:opp-1', null, '2026-12-28'), apply_url: 'https://recruiting.ultipro.com/ACM1000/JobBoard/111/OpportunityDetail?opportunityId=opp-1' },
+  { ...row(59, 'Acme Health', 'Program Manager', 'ukg:acme:opp-2', null, '2026-12-28'), apply_url: 'https://recruiting.ultipro.com/ACM1000/JobBoard/111/OpportunityDetail?opportunityId=opp-2' },
+]);
+check('distinct UKG openings with different opportunityId query params stay distinct',
+  distinctUkgOpenings.size === 0);
+
 check('Oracle shared-board key is preserved',
   sharedBoardPostingKey('oracle:tenant/site:ABC123', 'Oracle Company') === 'oracle-posting:tenant:ABC123');
 check('generic requisition key applies across sources',
