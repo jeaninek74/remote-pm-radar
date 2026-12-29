@@ -4,6 +4,7 @@ import {
   extractBoardSlug,
   isNonEmployerBoard,
   isBoardCandidatePayload,
+  normalizeHarvestSlug,
   pageTitle,
   surtPrefix,
   validateBoardCandidate,
@@ -56,6 +57,8 @@ check('extract rippling from https://ats.rippling.com/en-US/bamboo-health-career
   const c = extractBoardSlug('https://ats.rippling.com/en-US/bamboo-health-careers/jobs');
   return c?.ats === 'rippling' && c.slug === 'bamboo-health-careers';
 })());
+check('normalize host-prefixed Rippling slug from careers-site discovery',
+  normalizeHarvestSlug('rippling', 'ats.rippling.com/bamboo-health-careers') === 'bamboo-health-careers');
 check('validate a board-candidate batch', isBoardCandidatePayload({
   candidates: [
     { ats: 'greenhouse', slug: 'example-board', source: 'CC-MAIN-2026-47' },

@@ -97,6 +97,14 @@ export function isHarvestAts(value: unknown): value is HarvestAts {
   return typeof value === 'string' && (HARVEST_ATS as readonly string[]).includes(value);
 }
 
+export function normalizeHarvestSlug(ats: string, slug: string): string {
+  const trimmed = slug.trim().toLowerCase();
+  if (ats.toLowerCase() === 'rippling' && trimmed.startsWith('ats.rippling.com/')) {
+    return trimmed.slice('ats.rippling.com/'.length).replace(/^\/+|\/+$/g, '');
+  }
+  return trimmed;
+}
+
 export function isBoardCandidateSlug(value: unknown): value is string {
   return typeof value === 'string'
     && SLUG_PATTERN.test(value)
@@ -451,11 +459,12 @@ export async function validateBoardCandidate(
   deadline: number,
   isDuplicate: (name: string) => boolean | Promise<boolean> = () => false,
 ): Promise<BoardCandidateValidation> {
-  if (!isHarvestAts(ats) || !isBoardCandidateSlug(slug)) {
+  const normalizedSlug = normalizeHarvestSlug(ats, slug);
+  if (!isHarvestAts(ats) || !isBoardCandidateSlug(normalizedSlug)) {
     throw new Error('Invalid board candidate');
   }
-  if (isNonEmployerBoard(ats, slug)) return { status: 'aggregator' };
-  const board = await readCandidateBoard(ats, slug.toLowerCase(), deadline);
+  if (isNonEmployerBoard(ats, normalizedSlug)) return { status: 'aggregator' };
+  const board = await readCandidateBoard(ats, normalizedSlug, deadline);
   const statusWithoutDuplicate = classifyBoardCandidate(board.name, board.postingLocations);
   if (statusWithoutDuplicate !== 'added') {
     return { status: statusWithoutDuplicate, name: board.name ?? undefined, careersUrl: board.careersUrl, total: board.postingLocations.length };

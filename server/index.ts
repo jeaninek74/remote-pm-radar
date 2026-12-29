@@ -36,7 +36,7 @@ import {
   verifyGithubOidcToken,
   type GithubOidcPolicy,
 } from './engine/github-oidc';
-import { isBoardCandidatePayload, isHarvestAts, isNonEmployerBoard } from './engine/harvest';
+import { isBoardCandidatePayload, isHarvestAts, isNonEmployerBoard, normalizeHarvestSlug } from './engine/harvest';
 import { namesAgree } from './engine/resolve';
 import { registrableDomain } from './engine/registrable-domain';
 import { CONTACT_RULES_VERSION } from './engine/contacts';
@@ -349,12 +349,10 @@ app.post(
       const boardCandidates: { ats: string; slug: string; source: string }[] = [];
       for (const candidate of candidates) {
         const result = candidate.result;
-        if (
-          result.kind !== 'board'
-          || !isHarvestAts(result.ats)
-          || isNonEmployerBoard(result.ats, result.slug)
-        ) continue;
-        boardCandidates.push({ ats: result.ats, slug: result.slug, source: candidate.source });
+        if (result.kind !== 'board' || !isHarvestAts(result.ats)) continue;
+        const slug = normalizeHarvestSlug(result.ats, result.slug);
+        if (isNonEmployerBoard(result.ats, slug)) continue;
+        boardCandidates.push({ ats: result.ats, slug, source: candidate.source });
       }
       let boardCandidatesInserted = 0;
       if (boardCandidates.length) {
