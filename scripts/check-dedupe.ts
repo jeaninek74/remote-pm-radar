@@ -88,6 +88,41 @@ const trackedLosers = duplicateLosers([
 ]);
 check('pre-sorted tracked row wins', trackedLosers.size === 1 && trackedLosers.get(41) === 40);
 
+const archivedAppliedRepost = duplicateLosers([
+  { ...row(50, 'Clera', 'Technical Program Manager, Product and Research', 'ashby:clera:old', null, '2026-12-19', 'Applied'), bucket: 'archived' },
+  { ...row(51, 'Clera', 'Technical Program Manager, Product and Research', 'ashby:clera:new', null, '2026-12-28', 'Not Applied'), bucket: 'tab2' },
+]);
+check('archived Applied row suppresses re-posted Not Applied duplicate',
+  archivedAppliedRepost.size === 1 && archivedAppliedRepost.get(51) === 50);
+
+const remoteSuffixRepost = duplicateLosers([
+  { ...row(52, 'Acme Corp', 'Senior Program Manager', 'greenhouse:acme:old', null, '2026-12-10', 'Viewed'), bucket: 'archived' },
+  { ...row(53, 'Acme Corp', 'Senior Program Manager (Remote)', 'greenhouse:acme:new', null, '2026-12-28', 'Not Applied'), bucket: 'tab1' },
+]);
+check('archived Viewed row suppresses re-posted duplicate with (Remote) suffix',
+  remoteSuffixRepost.size === 1 && remoteSuffixRepost.get(53) === 52);
+
+const localRepostOfTracked = duplicateLosers([
+  { ...row(54, 'Perillo Group', 'Senior Project Manager - Wastewater Engineering', 'haley:perillo:old', null, '2026-12-03', 'Applied'), bucket: 'archived', bucket_reason: 'Nearby on-site/hybrid — Exceeded window.' },
+  { ...row(55, 'Perillo Group', 'Senior Project Manager - Wastewater Engineering', 'haley:perillo:new', null, '2026-12-18', 'Not Applied'), bucket: 'local' },
+]);
+check('archived Applied local row suppresses re-posted local duplicate',
+  localRepostOfTracked.size === 1 && localRepostOfTracked.get(55) === 54);
+
+const sameUrlRepost = duplicateLosers([
+  { ...row(56, 'Beta Inc', 'Program Manager', 'lever:beta:old', null, '2026-12-05', 'Applied'), apply_url: 'https://jobs.lever.co/beta/abc-123/', bucket: 'archived' },
+  { ...row(57, 'Beta Inc', 'Senior Program Manager - Operations', 'lever:beta:new', null, '2026-12-28', 'Not Applied'), apply_url: 'https://jobs.lever.co/beta/abc-123?utm=1', bucket: 'tab1' },
+]);
+check('archived Applied row suppresses duplicate sharing the same apply_url',
+  sameUrlRepost.size === 1 && sameUrlRepost.get(57) === 56);
+
+const distinctUkgOpenings = duplicateLosers([
+  { ...row(58, 'Acme Health', 'Project Manager', 'ukg:acme:opp-1', null, '2026-12-28'), apply_url: 'https://recruiting.ultipro.com/ACM1000/JobBoard/111/OpportunityDetail?opportunityId=opp-1' },
+  { ...row(59, 'Acme Health', 'Program Manager', 'ukg:acme:opp-2', null, '2026-12-28'), apply_url: 'https://recruiting.ultipro.com/ACM1000/JobBoard/111/OpportunityDetail?opportunityId=opp-2' },
+]);
+check('distinct UKG openings with different opportunityId query params stay distinct',
+  distinctUkgOpenings.size === 0);
+
 check('Oracle shared-board key is preserved',
   sharedBoardPostingKey('oracle:tenant/site:ABC123', 'Oracle Company') === 'oracle-posting:tenant:ABC123');
 check('generic requisition key applies across sources',

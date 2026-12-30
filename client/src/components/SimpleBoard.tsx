@@ -352,8 +352,10 @@ export function SimpleBoard({ profile, jobs, refreshing, progress, lastRefresh, 
                       <input
                         type="checkbox"
                         checked={job.appStatus === 'Viewed' || APPLIED_OR_LATER.has(job.appStatus)}
-                        disabled={APPLIED_OR_LATER.has(job.appStatus)}
-                        onChange={(event) => onTrack(job.id, event.target.checked ? 'Viewed' : 'Not Applied')}
+                        disabled={job.appStatus === 'Viewed' || APPLIED_OR_LATER.has(job.appStatus)}
+                        onChange={(event) => {
+                          if (event.target.checked) onTrack(job.id, 'Viewed');
+                        }}
                       />
                       Viewed
                     </label>

@@ -284,7 +284,10 @@ export async function readJsonLimited<T>(
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const HOST_CONCURRENCY: Record<string, number> = { 'boards-api.greenhouse.io': 4 };
+const HOST_CONCURRENCY: Record<string, number> = {
+  'boards-api.greenhouse.io': 4,
+  'apply.workable.com': 2,
+};
 const hostSemaphores = new Map<string, { active: number; waiters: Array<() => void> }>();
 
 export function setHostConcurrencyLimit(hostname: string, limit: number | null): void {

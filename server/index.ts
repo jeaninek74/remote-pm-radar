@@ -7,7 +7,9 @@ import { healthCheck, migrate, q, refreshLockHeldElsewhere, one } from './db';
 import { APP, REFRESH, RULES } from './config';
 import {
   archiveNonEmployerBoards,
+  archiveNonRoleJobs,
   browserPullAllowsClosure,
+  dedupeJobs,
   discoveryStatus,
   employersInFlight,
   emptyCounters,
@@ -34,7 +36,7 @@ import {
   verifyGithubOidcToken,
   type GithubOidcPolicy,
 } from './engine/github-oidc';
-import { isBoardCandidatePayload, isHarvestAts, isNonEmployerBoard } from './engine/harvest';
+import { isBoardCandidatePayload, isHarvestAts, isNonEmployerBoard, normalizeHarvestSlug } from './engine/harvest';
 import { namesAgree } from './engine/resolve';
 import { registrableDomain } from './engine/registrable-domain';
 import { CONTACT_RULES_VERSION } from './engine/contacts';
@@ -347,12 +349,10 @@ app.post(
       const boardCandidates: { ats: string; slug: string; source: string }[] = [];
       for (const candidate of candidates) {
         const result = candidate.result;
-        if (
-          result.kind !== 'board'
-          || !isHarvestAts(result.ats)
-          || isNonEmployerBoard(result.ats, result.slug)
-        ) continue;
-        boardCandidates.push({ ats: result.ats, slug: result.slug, source: candidate.source });
+        if (result.kind !== 'board' || !isHarvestAts(result.ats)) continue;
+        const slug = normalizeHarvestSlug(result.ats, result.slug);
+        if (isNonEmployerBoard(result.ats, slug)) continue;
+        boardCandidates.push({ ats: result.ats, slug, source: candidate.source });
       }
       let boardCandidatesInserted = 0;
       if (boardCandidates.length) {
@@ -804,6 +804,9 @@ async function main(): Promise<void> {
   console.log(
     `[startup] deactivated ${archivedAggregators.employers} aggregator employers and archived ${archivedAggregators.jobs} jobs`,
   );
+  const archivedNonRole = await archiveNonRoleJobs();
+  const dedupedOnBoot = await dedupeJobs();
+  console.log(`[startup] archived ${archivedNonRole} non-PM jobs and deduplicated ${dedupedOnBoot} rows`);
   await markInterruptedRuns();
 
   // Seeding is idempotent (ON CONFLICT DO NOTHING) and runs on every boot so a

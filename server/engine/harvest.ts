@@ -10,6 +10,8 @@ export const HARVEST_ATS = [
   'workable',
   'smartrecruiters',
   'recruitee',
+  'bamboohr',
+  'rippling',
 ] as const;
 
 export type HarvestAts = (typeof HARVEST_ATS)[number];
@@ -40,6 +42,8 @@ const SURT_PREFIX_BY_PATTERN: Record<string, string> = {
   'jobs.smartrecruiters.com/*': 'com,smartrecruiters,jobs)/',
   'careers.smartrecruiters.com/*': 'com,smartrecruiters,careers)/',
   '*.recruitee.com/*': 'com,recruitee,',
+  '*.bamboohr.com/careers*': 'com,bamboohr,',
+  'ats.rippling.com/*': 'com,rippling,ats)/',
 };
 
 export function surtPrefix(hostPattern: string): string | null {
@@ -93,6 +97,14 @@ export function isHarvestAts(value: unknown): value is HarvestAts {
   return typeof value === 'string' && (HARVEST_ATS as readonly string[]).includes(value);
 }
 
+export function normalizeHarvestSlug(ats: string, slug: string): string {
+  const trimmed = slug.trim().toLowerCase();
+  if (ats.toLowerCase() === 'rippling' && trimmed.startsWith('ats.rippling.com/')) {
+    return trimmed.slice('ats.rippling.com/'.length).replace(/^\/+|\/+$/g, '');
+  }
+  return trimmed;
+}
+
 export function isBoardCandidateSlug(value: unknown): value is string {
   return typeof value === 'string'
     && SLUG_PATTERN.test(value)
@@ -138,6 +150,15 @@ export function extractBoardSlug(value: string): { ats: HarvestAts; slug: string
   }
   if (host.endsWith('.recruitee.com')) {
     return normalizedCandidate('recruitee', host.slice(0, -'.recruitee.com'.length));
+  }
+  if (host.endsWith('.bamboohr.com') && /^\/careers(?:\/|$)/i.test(url.pathname)) {
+    const tenant = host.slice(0, -'.bamboohr.com'.length);
+    if (!tenant.includes('.')) return normalizedCandidate('bamboohr', tenant);
+  }
+  if (host === 'ats.rippling.com') {
+    const parts = url.pathname.split('/').filter(Boolean);
+    const slug = parts[0] && /^[a-z]{2}(?:-[a-z]{2})?$/i.test(parts[0]) && parts[1] ? parts[1] : parts[0];
+    return normalizedCandidate('rippling', slug);
   }
   return null;
 }
@@ -198,7 +219,7 @@ function locationGroup(...values: unknown[]): string[] {
   return parts.length ? [parts.join(', ')] : [];
 }
 
-const ATS_TITLE_SUFFIX = /\s*[|–—-]\s*(?:lever|ashby|greenhouse|workable|smartrecruiters|recruitee)\s*$/i;
+const ATS_TITLE_SUFFIX = /\s*[|–—-]\s*(?:lever|ashby|greenhouse|workable|smartrecruiters|recruitee|bamboohr|rippling(?:\s+ats)?)\s*$/i;
 const ROLE_TITLE_SUFFIX = /(?:\s*[|–—-]\s*|\s+)(?:jobs?|careers?|open roles?)\s*$/i;
 
 export function pageTitle(html: string): string | null {
@@ -367,6 +388,68 @@ async function readCandidateBoard(ats: HarvestAts, slug: string, deadline: numbe
         }),
       };
     }
+    case 'bamboohr': {
+      const [data, html] = await Promise.all([
+        fetchJson<{ result?: unknown[] }>(
+          `https://${encoded}.bamboohr.com/careers/list`,
+          timeoutFor(deadline),
+        ),
+        fetchText(`https://${encoded}.bamboohr.com/careers`, timeoutFor(deadline)).catch(() => ''),
+      ]);
+      const jobs = Array.isArray(data.result) ? data.result : [];
+      const ogSiteName = /<meta\b[^>]*property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i.exec(html)?.[1]
+        ?? /<meta\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i.exec(html)?.[1]
+        ?? null;
+      const cleanedSiteName = ogSiteName ? stripHtml(ogSiteName).trim() : null;
+      const name = (cleanedSiteName && !/^bamboohr$/i.test(cleanedSiteName) ? cleanedSiteName : null)
+        ?? (html ? pageTitle(html) : null);
+      return {
+        name,
+        careersUrl: `https://${encoded}.bamboohr.com/careers`,
+        postingLocations: jobs.map((job) => {
+          const item = record(job);
+          const loc = record(item.location);
+          const atsLoc = record(item.atsLocation);
+          return locationGroup(
+            loc.city ?? atsLoc.city,
+            loc.state ?? atsLoc.state ?? atsLoc.province,
+            loc.addressCountry ?? atsLoc.country,
+          );
+        }),
+      };
+    }
+    case 'rippling': {
+      const data = await fetchJson<unknown>(
+        `https://api.rippling.com/platform/api/ats/v1/board/${encoded}/jobs`,
+        timeoutFor(deadline),
+      );
+      const rows = Array.isArray(data)
+        ? data
+        : Array.isArray(record(data).items)
+          ? record(data).items as unknown[]
+          : Array.isArray(record(data).results)
+            ? record(data).results as unknown[]
+            : [];
+      const firstUuid = text(record(rows[0]).uuid);
+      const detail = firstUuid
+        ? await fetchJson<{ companyName?: unknown }>(
+          `https://api.rippling.com/platform/api/ats/v1/board/${encoded}/jobs/${encodeURIComponent(firstUuid)}`,
+          timeoutFor(deadline),
+        ).catch(() => null)
+        : null;
+      return {
+        name: text(detail?.companyName) || null,
+        careersUrl: `https://ats.rippling.com/${encoded}/jobs`,
+        postingLocations: rows.map((job) => {
+          const item = record(job);
+          const locs = Array.isArray(item.workLocations)
+            ? item.workLocations.map((l) => (typeof l === 'string' ? l : text(record(l).label))).filter(Boolean)
+            : [];
+          const single = typeof item.workLocation === 'string' ? item.workLocation : text(record(item.workLocation).label);
+          return locs.length ? locs : single ? [single] : [];
+        }),
+      };
+    }
   }
 }
 
@@ -376,11 +459,12 @@ export async function validateBoardCandidate(
   deadline: number,
   isDuplicate: (name: string) => boolean | Promise<boolean> = () => false,
 ): Promise<BoardCandidateValidation> {
-  if (!isHarvestAts(ats) || !isBoardCandidateSlug(slug)) {
+  const normalizedSlug = normalizeHarvestSlug(ats, slug);
+  if (!isHarvestAts(ats) || !isBoardCandidateSlug(normalizedSlug)) {
     throw new Error('Invalid board candidate');
   }
-  if (isNonEmployerBoard(ats, slug)) return { status: 'aggregator' };
-  const board = await readCandidateBoard(ats, slug.toLowerCase(), deadline);
+  if (isNonEmployerBoard(ats, normalizedSlug)) return { status: 'aggregator' };
+  const board = await readCandidateBoard(ats, normalizedSlug, deadline);
   const statusWithoutDuplicate = classifyBoardCandidate(board.name, board.postingLocations);
   if (statusWithoutDuplicate !== 'added') {
     return { status: statusWithoutDuplicate, name: board.name ?? undefined, careersUrl: board.careersUrl, total: board.postingLocations.length };
